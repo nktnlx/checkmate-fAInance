@@ -45,10 +45,12 @@
 HTTP API (контракт `gateway` ↔ `app`, тоже не менять самостоятельно):
 
 - `POST /statements/import`
-- `POST /analytics/summary`
-- `POST /analytics/labeled`
 - `POST /chat/message`
 - `POST /chat/continue`
+
+Аналитика (суммы, выборка по меткам) по HTTP не ходит: `gateway` считает её на фронте
+через `storage`/IndexedDB (см. `Gateway.getSummary`/`getTransactions` и
+docs/conventions.md), агент — через `Tools` по тому же принципу (`interrupt`/`need_data`).
 
 ## Структура репозитория
 

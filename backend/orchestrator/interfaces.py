@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 
 from pydantic import BaseModel
 
-from core.schemas import Label, Transaction
+from core.schemas import Transaction
 
 
 class SummaryResult(BaseModel):
@@ -26,12 +26,6 @@ class Ingestion(ABC):
 class DataStore(ABC):
     @abstractmethod
     def save(self, transactions: list[Transaction]) -> None: ...
-
-    @abstractmethod
-    def get_summary(self, transactions: list[Transaction]) -> SummaryResult: ...
-
-    @abstractmethod
-    def get_labeled(self, transactions: list[Transaction], label: Label) -> list[Transaction]: ...
 
 
 class Agent(ABC):

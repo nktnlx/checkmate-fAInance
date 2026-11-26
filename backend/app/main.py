@@ -5,7 +5,7 @@ from fastapi.staticfiles import StaticFiles
 
 from agent.langgraph_agent import LangGraphAgent
 from analytics.index_analytics import IndexAnalytics
-from app.routes import analytics, chat, statements
+from app.routes import chat, statements
 from core.llm import AnthropicLLM
 from core.settings import EnvSettings
 from ingestion.workflow_ingestion import WorkflowIngestion
@@ -32,10 +32,9 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(statements.router)
-    app.include_router(analytics.router)
     app.include_router(chat.router)
 
-    # Монтируется последним: иначе перехватил бы /statements, /analytics, /chat.
+    # Монтируется последним: иначе перехватил бы /statements, /chat.
     # В локальной разработке (фронтенд не собран) директории нет — просто не отдаём статику.
     if os.path.isdir(STATIC_DIR):
         app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

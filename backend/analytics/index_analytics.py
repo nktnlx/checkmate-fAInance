@@ -4,11 +4,15 @@ from orchestrator.interfaces import DataStore, SummaryResult
 
 
 class IndexAnalytics(DataStore, Tools):
-    """Одна реализация на два интерфейса: DataStore (orchestrator) и Tools (agent).
+    """Одна реализация на два интерфейса: DataStore (orchestrator, только запись) и
+    Tools (agent, чтение/агрегация).
 
-    В проде каждый метод вызывает interrupt() и передаёт args на фронт — группировку
-    и фильтрацию выполняет storage на клиенте над IndexedDB, здесь — только приведение
-    результата к общей pydantic-схеме. Для мока interrupt() не вызывается.
+    get_summary/get_labeled — тулы агента: в проде каждый вызывает interrupt() и
+    передаёт args на фронт — группировку и фильтрацию выполняет storage на клиенте
+    над IndexedDB, здесь — только приведение результата к общей pydantic-схеме. Для
+    мока interrupt() не вызывается. REST-эндпоинтов для дашборда (/analytics/*)
+    больше нет — тот же путь (gateway → storage → IndexedDB) дашборд использует
+    напрямую, без бэкенда, см. docs/conventions.md.
     """
 
     def save(self, transactions: list[Transaction]) -> None:
