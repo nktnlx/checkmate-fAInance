@@ -1,0 +1,82 @@
+import type { Gateway, Label, SummaryResult, Transaction } from "../ui/gateway";
+import type { ToolRunner } from "./interfaces";
+
+interface ChatResponse {
+  status: "need_data" | "done";
+  thread_id: string;
+  answer?: string;
+  tool?: string;
+  tool_args?: Record<string, unknown>;
+}
+
+interface SummaryResponse {
+  by_category: Record<string, number>;
+  by_month: Record<string, number>;
+}
+
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    throw new Error(`${path} вернул ${response.status}`);
+  }
+
+  return (await response.json()) as T;
+}
+
+export class HttpGateway implements Gateway {
+  constructor(private readonly toolRunner: ToolRunner) {}
+
+  async importStatement(file: File): Promise<Transaction[]> {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await fetch("/statements/import", {
+      method: "POST",
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error(`/statements/import вернул ${response.status}`);
+    }
+
+    const transactions = (await response.json()) as Transaction[];
+    // Бэкенд ничего не хранит — операции сразу же кладём в IndexedDB через storage,
+    // чтобы дашборд мог их потом перечитать без повторного похода на бэк.
+    await this.toolRunner.runTool("save_transactions", { transactions });
+
+    return transactions;
+  }
+
+  async getTransactions(): Promise<Transaction[]> {
+    const result = await this.toolRunner.runTool("get_transactions", {});
+    return (result.transactions as Transaction[] | undefined) ?? [];
+  }
+
+  async getSummary(transactions: Transaction[]): Promise<SummaryResult> {
+    const result = await postJson<SummaryResponse>("/analytics/summary", { transactions });
+    return { byCategory: result.by_category, byMonth: result.by_month };
+  }
+
+  async getLabeled(transactions: Transaction[], label: Label): Promise<Transaction[]> {
+    return postJson<Transaction[]>("/analytics/labeled", { transactions, label });
+  }
+
+  async askChat(question: string): Promise<string> {
+    let response = await postJson<ChatResponse>("/chat/message", { question });
+
+    while (response.status === "need_data") {
+      const result = await this.toolRunner.runTool(response.tool ?? "", response.tool_args ?? {});
+      response = await postJson<ChatResponse>("/chat/continue", {
+        thread_id: response.thread_id,
+        result,
+      });
+    }
+
+    return response.answer ?? "";
+  }
+}

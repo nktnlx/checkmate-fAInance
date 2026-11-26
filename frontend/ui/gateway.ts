@@ -16,8 +16,9 @@ export interface SummaryResult {
   byMonth: Record<string, number>;
 }
 
-export interface Backend {
+export interface Gateway {
   importStatement(file: File): Promise<Transaction[]>;
+  getTransactions(): Promise<Transaction[]>;
   getSummary(transactions: Transaction[]): Promise<SummaryResult>;
   getLabeled(transactions: Transaction[], label: Label): Promise<Transaction[]>;
   askChat(question: string): Promise<string>;

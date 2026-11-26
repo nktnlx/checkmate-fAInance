@@ -9,6 +9,12 @@ export class IndexToolRunner implements ToolRunner {
         return { byCategory: {}, byMonth: {} };
       case "get_labeled":
         return { transactions: [] };
+      case "get_transactions":
+        // TODO: вернуть все операции текущей выписки из IndexedDB
+        return { transactions: [] };
+      case "save_transactions":
+        // TODO: записать операции, пришедшие после /statements/import, в IndexedDB
+        return {};
       default:
         return {};
     }

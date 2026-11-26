@@ -16,8 +16,8 @@
 - кто за какой модуль отвечает (роли команды);
 - структура `backend/`/`frontend/` и зачем так;
 - инверсия зависимостей между модулями (кто владеет каким интерфейсом, кто его реализует);
-- нейминг: интерфейс называется по функциональности без приписок (`DataStore`, `Backend`), реализация —
-  с припиской, по которой понятно, что это реализация (`IndexAnalytics`, `HttpBackend`);
+- нейминг: интерфейс называется по функциональности без приписок (`DataStore`, `Gateway`), реализация —
+  с припиской, по которой понятно, что это реализация (`IndexAnalytics`, `HttpGateway`);
 - API, формат данных, механизм доступа агента к IndexedDB.
 
 Если нужно что-то в архитектуре поменять — сначала обновляется `docs/conventions.md`, потом код.
@@ -39,7 +39,7 @@
 | `Tools` | `backend/agent/interfaces.py` | `IndexAnalytics` | `backend/analytics/index_analytics.py` |
 | `Settings` | `backend/core/settings.py` | `EnvSettings` | `backend/core/settings.py` |
 | `LLM` | `backend/core/llm.py` | `AnthropicLLM` | `backend/core/llm.py` |
-| `Backend` | `frontend/ui/backend.ts` | `HttpBackend` | `frontend/gateway/http-backend.ts` |
+| `Gateway` | `frontend/ui/gateway.ts` | `HttpGateway` | `frontend/gateway/http-gateway.ts` |
 | `ToolRunner` | `frontend/gateway/interfaces.ts` | `IndexToolRunner` | `frontend/storage/index-tool-runner.ts` |
 
 HTTP API (контракт `gateway` ↔ `app`, тоже не менять самостоятельно):

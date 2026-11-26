@@ -1,7 +1,8 @@
-import type { Backend } from "./backend";
+import type { Gateway } from "./gateway";
 
-export function initUi(backend: Backend): void {
+export function initUi(gateway: Gateway): void {
   // TODO: экран загрузки, дашборд (категории/динамика/подписки/дубли/аномалии), чат UI
-  // TODO: вызывать backend.importStatement / getSummary / getLabeled / askChat
-  void backend;
+  // TODO: при старте — gateway.getTransactions() (данные из прошлого импорта, если есть)
+  // TODO: после импорта — gateway.importStatement / getSummary / getLabeled / askChat
+  void gateway;
 }
