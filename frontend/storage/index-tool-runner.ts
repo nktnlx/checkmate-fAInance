@@ -38,6 +38,8 @@ function promisifyTransaction(transaction: IDBTransaction): Promise<void> {
 function matchesFilter(transaction: Transaction, filter: TransactionFilter): boolean {
   if (filter.label && !transaction.labels.includes(filter.label)) return false;
   if (filter.category && transaction.category !== filter.category) return false;
+  if (filter.status && transaction.status !== filter.status) return false;
+  if (filter.merchant && transaction.merchant !== filter.merchant) return false;
   if (filter.dateFrom && transaction.date < filter.dateFrom) return false;
   if (filter.dateTo && transaction.date > filter.dateTo) return false;
   return true;
@@ -95,7 +97,12 @@ export class IndexToolRunner implements ToolRunner {
     const byCategory: Record<string, number> = {};
     const byMonth: Record<string, number> = {};
 
-    for (const transaction of await this.getFilteredTransactions(filter)) {
+    // Без явного статуса в фильтре в сумму идут только проведённые операции —
+    // отклонённые/отменённые/висящие деньги со счёта не списывают и не должны
+    // искажать траты.
+    const effectiveFilter: TransactionFilter = filter.status ? filter : { ...filter, status: "completed" };
+
+    for (const transaction of await this.getFilteredTransactions(effectiveFilter)) {
       byCategory[transaction.category] = (byCategory[transaction.category] ?? 0) + transaction.amount;
 
       const month = transaction.date.slice(0, 7);

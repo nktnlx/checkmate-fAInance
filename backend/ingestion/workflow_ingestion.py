@@ -1,4 +1,4 @@
-from core.schemas import Category, Transaction
+from core.schemas import Category, Status, Transaction
 from orchestrator.interfaces import Ingestion
 
 
@@ -16,10 +16,12 @@ class WorkflowIngestion(Ingestion):
                 id="mock-1",
                 date="2026-01-01",
                 description="mock transaction",
+                merchant="mock merchant",
                 amount=-100.0,
                 currency="RUB",
                 mcc="5411",
                 category=Category.GROCERIES,
+                status=Status.COMPLETED,
                 labels=[],
             )
         ]

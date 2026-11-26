@@ -19,12 +19,21 @@ class Label(str, Enum):
     ANOMALY = "anomaly"
 
 
+class Status(str, Enum):
+    COMPLETED = "completed"
+    PENDING = "pending"
+    FAILED = "failed"
+    REVERSED = "reversed"
+
+
 class Transaction(BaseModel):
     id: str
     date: str
     description: str
+    merchant: str | None = None
     amount: float
     currency: str
     mcc: str | None = None
     category: Category
+    status: Status
     labels: list[Label] = []

@@ -1,13 +1,17 @@
 export type Label = "subscription" | "recurring" | "duplicate" | "anomaly";
 
+export type Status = "completed" | "pending" | "failed" | "reversed";
+
 export interface Transaction {
   id: string;
   date: string;
   description: string;
+  merchant: string | null;
   amount: number;
   currency: string;
   mcc: string | null;
   category: string;
+  status: Status;
   labels: Label[];
 }
 
@@ -16,12 +20,14 @@ export interface SummaryResult {
   byMonth: Record<string, number>;
 }
 
-// Фильтр, по которому storage отбирает операции перед выдачей/агрегацией — общий
-// для get_transactions и get_summary, что в дашборде (без фильтра — вся выписка
-// или конкретная метка/категория/период), что в тулах агента (те же поля в args).
+// Сужает getTransactions/getSummary до подмножества операций (конкретная метка,
+// категория, статус, мерчант или период) — без фильтра оба метода работают над
+// всей текущей выпиской.
 export interface TransactionFilter {
   label?: Label;
   category?: string;
+  status?: Status;
+  merchant?: string;
   dateFrom?: string;
   dateTo?: string;
 }
