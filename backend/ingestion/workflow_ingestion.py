@@ -5,11 +5,11 @@ from orchestrator.interfaces import Ingestion
 class WorkflowIngestion(Ingestion):
     """Разбор CSV/PDF → нормализованные операции с категорией и метками."""
 
-    def parse(self, file_bytes: bytes, filename: str) -> list[Transaction]:
+    async def parse(self, file_bytes: bytes, filename: str) -> list[Transaction]:
         # TODO: определить формат (CSV/PDF) по filename/содержимому
         # TODO: распарсить файл в сырые строки операций
         # TODO: дедуплицировать и сверить итоги
-        # TODO: категоризировать (mcc.category_for_mcc + правила/LLM для операций без MCC)
+        # TODO: категоризировать (правила/LLM)
         # TODO: проставить метки (подписки/регулярные/дубли/аномалии)
         return [
             Transaction(

@@ -13,4 +13,4 @@ async def import_statement(
     orchestrator: Orchestrator = Depends(get_orchestrator),
 ) -> list[Transaction]:
     file_bytes = await file.read()
-    return orchestrator.import_statement(file_bytes, file.filename or "")
+    return await orchestrator.import_statement(file_bytes, file.filename or "")

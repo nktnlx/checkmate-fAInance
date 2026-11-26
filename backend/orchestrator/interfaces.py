@@ -20,7 +20,7 @@ class ChatResult(BaseModel):
 
 class Ingestion(ABC):
     @abstractmethod
-    def parse(self, file_bytes: bytes, filename: str) -> list[Transaction]: ...
+    async def parse(self, file_bytes: bytes, filename: str) -> list[Transaction]: ...
 
 
 class DataStore(ABC):
@@ -30,4 +30,4 @@ class DataStore(ABC):
 
 class Agent(ABC):
     @abstractmethod
-    def ask(self, question: str, thread_id: str | None = None, tool_result: dict | None = None) -> ChatResult: ...
+    async def ask(self, question: str, thread_id: str | None = None, tool_result: dict | None = None) -> ChatResult: ...

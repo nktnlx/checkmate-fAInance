@@ -15,10 +15,12 @@ class Orchestrator:
         self._data_store = data_store
         self._agent = agent
 
-    def import_statement(self, file_bytes: bytes, filename: str) -> list[Transaction]:
-        transactions = self._ingestion.parse(file_bytes, filename)
+    async def import_statement(self, file_bytes: bytes, filename: str) -> list[Transaction]:
+        transactions = await self._ingestion.parse(file_bytes, filename)
         self._data_store.save(transactions)
         return transactions
 
-    def ask_chat(self, question: str, thread_id: str | None = None, tool_result: dict | None = None) -> ChatResult:
-        return self._agent.ask(question, thread_id, tool_result)
+    async def ask_chat(
+        self, question: str, thread_id: str | None = None, tool_result: dict | None = None
+    ) -> ChatResult:
+        return await self._agent.ask(question, thread_id, tool_result)

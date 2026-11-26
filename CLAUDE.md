@@ -37,8 +37,7 @@
 | `DataStore` | `backend/orchestrator/interfaces.py` | `IndexAnalytics` | `backend/analytics/index_analytics.py` |
 | `Agent` | `backend/orchestrator/interfaces.py` | `LangGraphAgent` | `backend/agent/langgraph_agent.py` |
 | `Tools` | `backend/agent/interfaces.py` | `IndexAnalytics` | `backend/analytics/index_analytics.py` |
-| `Settings` | `backend/core/settings.py` | `EnvSettings` | `backend/core/settings.py` |
-| `LLM` | `backend/core/llm.py` | `AnthropicLLM` | `backend/core/llm.py` |
+| `LLM` | `backend/core/llm.py` | `OpenAiCompatibleLLM` | `backend/core/llm.py` |
 | `Gateway` | `frontend/ui/gateway.ts` | `HttpGateway` | `frontend/gateway/http-gateway.ts` |
 | `ToolRunner` | `frontend/gateway/interfaces.ts` | `IndexToolRunner` | `frontend/storage/index-tool-runner.ts` |
 

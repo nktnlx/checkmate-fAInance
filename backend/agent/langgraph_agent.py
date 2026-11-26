@@ -19,7 +19,9 @@ class LangGraphAgent(Agent):
         self._llm = llm
         self._settings = settings
 
-    def ask(self, question: str, thread_id: str | None = None, tool_result: dict | None = None) -> ChatResult:
+    async def ask(
+        self, question: str, thread_id: str | None = None, tool_result: dict | None = None
+    ) -> ChatResult:
         thread_id = thread_id or str(uuid.uuid4())
 
         # TODO: если tool_result передан — резюмировать граф (Command(resume=tool_result))
