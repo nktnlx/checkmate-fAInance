@@ -1,4 +1,4 @@
-import type { Gateway, Label, SummaryResult, Transaction } from "../ui/gateway";
+import type { Gateway, SummaryResult, Transaction, TransactionFilter } from "../ui/gateway";
 import type { ToolRunner } from "./interfaces";
 
 interface ChatResponse {
@@ -7,11 +7,6 @@ interface ChatResponse {
   answer?: string;
   tool?: string;
   tool_args?: Record<string, unknown>;
-}
-
-interface SummaryResponse {
-  by_category: Record<string, number>;
-  by_month: Record<string, number>;
 }
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
@@ -52,18 +47,19 @@ export class HttpGateway implements Gateway {
     return transactions;
   }
 
-  async getTransactions(): Promise<Transaction[]> {
-    const result = await this.toolRunner.runTool("get_transactions", {});
+  async getTransactions(filter: TransactionFilter = {}): Promise<Transaction[]> {
+    const result = await this.toolRunner.runTool("get_transactions", { ...filter });
     return (result.transactions as Transaction[] | undefined) ?? [];
   }
 
-  async getSummary(transactions: Transaction[]): Promise<SummaryResult> {
-    const result = await postJson<SummaryResponse>("/analytics/summary", { transactions });
-    return { byCategory: result.by_category, byMonth: result.by_month };
-  }
-
-  async getLabeled(transactions: Transaction[], label: Label): Promise<Transaction[]> {
-    return postJson<Transaction[]>("/analytics/labeled", { transactions, label });
+  async getSummary(filter: TransactionFilter = {}): Promise<SummaryResult> {
+    // Агрегация — дело storage над его копией в IndexedDB, гонять сюда весь список
+    // операций по HTTP ради того же самого расчёта на Python незачем.
+    const result = await this.toolRunner.runTool("get_summary", { ...filter });
+    return {
+      byCategory: (result.byCategory as Record<string, number> | undefined) ?? {},
+      byMonth: (result.byMonth as Record<string, number> | undefined) ?? {},
+    };
   }
 
   async askChat(question: string): Promise<string> {

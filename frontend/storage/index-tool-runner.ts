@@ -1,5 +1,5 @@
 import type { ToolResult, ToolRunner } from "../gateway/interfaces";
-import type { Label, Transaction } from "../ui/gateway";
+import type { Transaction, TransactionFilter } from "../ui/gateway";
 
 const DB_NAME = "checkmate-fainance";
 const DB_VERSION = 1;
@@ -35,18 +35,26 @@ function promisifyTransaction(transaction: IDBTransaction): Promise<void> {
   });
 }
 
+function matchesFilter(transaction: Transaction, filter: TransactionFilter): boolean {
+  if (filter.label && !transaction.labels.includes(filter.label)) return false;
+  if (filter.category && transaction.category !== filter.category) return false;
+  if (filter.dateFrom && transaction.date < filter.dateFrom) return false;
+  if (filter.dateTo && transaction.date > filter.dateTo) return false;
+  return true;
+}
+
 export class IndexToolRunner implements ToolRunner {
   async runTool(tool: string, args: Record<string, unknown>): Promise<ToolResult> {
+    const filter = args as TransactionFilter;
+
     switch (tool) {
       case "save_transactions":
         await this.saveTransactions((args.transactions as Transaction[] | undefined) ?? []);
         return {};
       case "get_transactions":
-        return { transactions: await this.getAllTransactions() };
+        return { transactions: await this.getFilteredTransactions(filter) };
       case "get_summary":
-        return await this.getSummary();
-      case "get_labeled":
-        return { transactions: await this.getLabeled(args.label as Label) };
+        return await this.getSummary(filter);
       default:
         return {};
     }
@@ -67,19 +75,27 @@ export class IndexToolRunner implements ToolRunner {
     db.close();
   }
 
-  private async getAllTransactions(): Promise<Transaction[]> {
+  private async getFilteredTransactions(filter: TransactionFilter): Promise<Transaction[]> {
     const db = await openDb();
     const tx = db.transaction(STORE_NAME, "readonly");
-    const transactions = await promisifyRequest<Transaction[]>(tx.objectStore(STORE_NAME).getAll());
+    const store = tx.objectStore(STORE_NAME);
+
+    // Метка — единственное проиндексированное поле, поэтому при её наличии в
+    // фильтре сужаем выборку индексом; остальные условия (категория, период)
+    // дешёво проверяются уже на небольшом результате.
+    const candidates = filter.label
+      ? await promisifyRequest<Transaction[]>(store.index(LABELS_INDEX).getAll(filter.label))
+      : await promisifyRequest<Transaction[]>(store.getAll());
+
     db.close();
-    return transactions;
+    return candidates.filter((transaction) => matchesFilter(transaction, filter));
   }
 
-  private async getSummary(): Promise<ToolResult> {
+  private async getSummary(filter: TransactionFilter): Promise<ToolResult> {
     const byCategory: Record<string, number> = {};
     const byMonth: Record<string, number> = {};
 
-    for (const transaction of await this.getAllTransactions()) {
+    for (const transaction of await this.getFilteredTransactions(filter)) {
       byCategory[transaction.category] = (byCategory[transaction.category] ?? 0) + transaction.amount;
 
       const month = transaction.date.slice(0, 7);
@@ -87,14 +103,5 @@ export class IndexToolRunner implements ToolRunner {
     }
 
     return { byCategory, byMonth };
-  }
-
-  private async getLabeled(label: Label): Promise<Transaction[]> {
-    const db = await openDb();
-    const tx = db.transaction(STORE_NAME, "readonly");
-    const index = tx.objectStore(STORE_NAME).index(LABELS_INDEX);
-    const transactions = await promisifyRequest<Transaction[]>(index.getAll(label));
-    db.close();
-    return transactions;
   }
 }
