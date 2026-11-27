@@ -1,7 +1,14 @@
+import json
 import uuid
 from pathlib import Path
+from typing import Literal, TypedDict
 
-from agent.interfaces import Tools
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command
+from pydantic import BaseModel, Field
+
+from agent.interfaces import Tools, TransactionFilter
 from core.llm import LLM
 from core.prompts import PromptReader
 from core.settings import Settings
@@ -10,12 +17,34 @@ from orchestrator.interfaces import Agent, ChatResult
 SYSTEM_PROMPT_PATH = Path(__file__).parent / "prompts" / "system_prompt.md"
 
 
+class _Decision(BaseModel):
+    """Решение LLM на одном шаге: либо вызвать тул за данными, либо ответить сразу."""
+
+    tool: Literal["get_transactions", "get_summary"] | None = Field(
+        default=None, description="Тул для получения данных из выписки, если текущего контекста недостаточно"
+    )
+    filter: TransactionFilter | None = Field(default=None, description="Аргументы тула, если tool задан")
+    answer: str | None = Field(default=None, description="Финальный ответ пользователю, если tool не нужен")
+
+
+class _GraphState(TypedDict, total=False):
+    # pending_filter — plain dict, не TransactionFilter: состояние проходит через
+    # checkpointer (сериализация), держим в нём только простые JSON-совместимые типы.
+    history: list[dict]
+    rounds: int
+    pending_tool: str | None
+    pending_filter: dict | None
+    answer: str | None
+
+
 class LangGraphAgent(Agent):
     """Цикл агента: LLM выбирает тул → tool-node вызывает Tools → LLM формулирует ответ.
 
-    В проде граф строится на LangGraph (llm-node → tool-node), узлы с тулами вызывают
-    interrupt() и состояние хранится чекпоинтером (MemorySaver/SqliteSaver для MVP)
-    под thread_id — см. docs/conventions.md «Доступ агента к IndexedDB».
+    Граф — llm-node → tool-node, зацикленный до финального ответа или до
+    settings.max_tool_calls. Тулы client-side (см. docs/conventions.md «Доступ
+    агента к IndexedDB»): tool-node вызывает Tools.get_transactions/get_summary,
+    которые внутри дёргают interrupt() — граф приостанавливается, состояние несёт
+    checkpointer (MemorySaver для MVP) под thread_id, resume — Command(resume=...).
     """
 
     def __init__(self, tools: Tools, llm: LLM, settings: Settings, prompt_reader: PromptReader):
@@ -23,21 +52,70 @@ class LangGraphAgent(Agent):
         self._llm = llm
         self._settings = settings
         self._system_prompt = prompt_reader.read(SYSTEM_PROMPT_PATH)
+        self._graph = self._build_graph()
+
+    def _build_graph(self):
+        builder = StateGraph(_GraphState)
+        builder.add_node("llm", self._llm_node)
+        builder.add_node("tool", self._tool_node)
+        builder.add_edge(START, "llm")
+        builder.add_conditional_edges("llm", self._route_after_llm, ["tool", END])
+        builder.add_edge("tool", "llm")
+        return builder.compile(checkpointer=MemorySaver())
+
+    async def _llm_node(self, state: _GraphState) -> dict:
+        if state["rounds"] >= self._settings.max_tool_calls:
+            # Лимит раундов исчерпан — больше не предлагаем тул, просим ответить тем, что уже есть.
+            answer = await self._llm.complete(state["history"])
+            return {"answer": answer, "pending_tool": None}
+
+        decision = await self._llm.complete(state["history"], response_format=_Decision)
+        history = state["history"] + [{"role": "assistant", "content": decision.model_dump_json()}]
+
+        if decision.tool:
+            filter_dict = decision.filter.model_dump(mode="json", by_alias=True) if decision.filter else None
+            return {"history": history, "pending_tool": decision.tool, "pending_filter": filter_dict}
+        return {"history": history, "answer": decision.answer, "pending_tool": None}
+
+    def _route_after_llm(self, state: _GraphState) -> str:
+        return "tool" if state.get("pending_tool") else END
+
+    async def _tool_node(self, state: _GraphState) -> dict:
+        pending_filter = state.get("pending_filter")
+        filter_ = TransactionFilter.model_validate(pending_filter) if pending_filter else TransactionFilter()
+
+        if state["pending_tool"] == "get_transactions":
+            rows = self._tools.get_transactions(filter_)
+            content = json.dumps([row.model_dump(mode="json") for row in rows], ensure_ascii=False)
+        else:
+            summary = self._tools.get_summary(filter_)
+            content = summary.model_dump_json()
+
+        history = state["history"] + [{"role": "user", "content": f"Результат тула: {content}"}]
+        return {"history": history, "rounds": state["rounds"] + 1, "pending_tool": None}
 
     async def ask(
         self, question: str, thread_id: str | None = None, tool_result: dict | None = None
     ) -> ChatResult:
         thread_id = thread_id or str(uuid.uuid4())
+        config = {"configurable": {"thread_id": thread_id}}
 
-        # TODO: если tool_result передан — резюмировать граф (Command(resume=tool_result))
-        # TODO: иначе — стартовать граф заново (thread_id новый или существующий), системное
-        #       сообщение — {"role": "system", "content": self._system_prompt}
-        # TODO: внутри графа — LLM выбирает тул (self._llm.complete(...)), затем
-        #       tool-node дёргает self._tools.get_transactions/get_summary(...)
-        # TODO: ограничить число раундов self._settings.max_tool_calls
+        if tool_result is not None:
+            graph_input = Command(resume=tool_result)
+        else:
+            graph_input = {
+                "history": [
+                    {"role": "system", "content": self._system_prompt},
+                    {"role": "user", "content": question},
+                ],
+                "rounds": 0,
+            }
 
-        return ChatResult(
-            status="done",
-            thread_id=thread_id,
-            answer="mock-answer",
-        )
+        result = await self._graph.ainvoke(graph_input, config=config)
+
+        interrupts = result.get("__interrupt__")
+        if interrupts:
+            payload = interrupts[0].value
+            return ChatResult(status="need_data", thread_id=thread_id, tool=payload["tool"], tool_args=payload["args"])
+
+        return ChatResult(status="done", thread_id=thread_id, answer=result.get("answer"))
