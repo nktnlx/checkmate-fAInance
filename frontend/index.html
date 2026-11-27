@@ -3,10 +3,67 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>checkmate-fAInance</title>
+    <title>checkmate</title>
+    <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <div id="app"></div>
+    <div class="page">
+      <h1>checkmate</h1>
+
+      <section id="upload">
+        <p>Загрузите банковскую выписку (CSV), чтобы увидеть, куда уходят деньги.</p>
+        <input type="file" id="file-input" accept=".csv,text/csv" />
+      </section>
+
+      <div id="dashboard" hidden>
+        <div class="bar">
+          <span id="file-summary"></span>
+          <button id="another-button" class="ghost">Загрузить другую выписку</button>
+        </div>
+
+        <div class="tiles" id="tiles"></div>
+
+        <div class="cols">
+          <section class="panel">
+            <h2>По категориям</h2>
+            <div id="category-bars"></div>
+          </section>
+          <section class="panel">
+            <h2>По месяцам</h2>
+            <div id="month-bars"></div>
+          </section>
+        </div>
+
+        <div class="cols">
+          <section class="panel">
+            <h2>Подписки</h2>
+            <div id="subscriptions"></div>
+          </section>
+          <section class="panel">
+            <h2>Возможные дубли</h2>
+            <div id="duplicates"></div>
+          </section>
+          <section class="panel">
+            <h2>Аномалии</h2>
+            <div id="anomalies"></div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <h2>Все операции</h2>
+          <div id="transactions"></div>
+        </section>
+
+        <section class="panel" id="chat">
+          <h2>Спросить про выписку</h2>
+          <div id="chat-log"></div>
+          <form id="chat-form">
+            <input id="chat-input" type="text" placeholder="Например: сколько я потратил на продукты?" autocomplete="off" />
+            <button type="submit">Спросить</button>
+          </form>
+        </section>
+      </div>
+    </div>
     <script type="module" src="/main.ts"></script>
   </body>
 </html>

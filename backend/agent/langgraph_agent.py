@@ -6,10 +6,10 @@ from typing import Literal, TypedDict
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from agent.interfaces import Tools, TransactionFilter
-from core.llm import LLM
+from core.llm import LLM, StructuredOutputError
 from core.prompts import PromptReader
 from core.settings import Settings
 from orchestrator.interfaces import Agent, ChatResult
@@ -18,13 +18,18 @@ SYSTEM_PROMPT_PATH = Path(__file__).parent / "prompts" / "system_prompt.md"
 
 
 class _Decision(BaseModel):
-    """Решение LLM на одном шаге: либо вызвать тул за данными, либо ответить сразу."""
+    """Решение LLM на одном шаге: либо вызвать тул за данными, либо ответить сразу.
 
-    tool: Literal["get_transactions", "get_summary"] | None = Field(
-        default=None, description="Тул для получения данных из выписки, если текущего контекста недостаточно"
-    )
-    filter: TransactionFilter | None = Field(default=None, description="Аргументы тула, если tool задан")
-    answer: str | None = Field(default=None, description="Финальный ответ пользователю, если tool не нужен")
+    Без Field(description=...) намеренно: более длинная схема (с описаниями
+    полей) на слабых моделях/провайдерах из семинаров (проверено на связке
+    tokenator.top + gpt-5.5) ведёт к тому, что модель просто сдаётся и
+    возвращает одни null вместо решения — короткая схема работает надёжнее.
+    Смысл полей и так полностью описан в системном промпте агента.
+    """
+
+    tool: Literal["get_transactions", "get_summary"] | None = None
+    filter: TransactionFilter | None = None
+    answer: str | None = None
 
 
 class _GraphState(TypedDict, total=False):
@@ -69,13 +74,29 @@ class LangGraphAgent(Agent):
             answer = await self._llm.complete(state["history"])
             return {"answer": answer, "pending_tool": None}
 
-        decision = await self._llm.complete(state["history"], response_format=_Decision)
+        try:
+            decision = await self._llm.complete(state["history"], response_format=_Decision)
+        except StructuredOutputError as e:
+            # Модель ответила обычным текстом вместо JSON по схеме (отказ,
+            # уточняющий вопрос и т.п.) — отдаём этот текст пользователю как есть,
+            # а не роняем запрос необработанным исключением.
+            history = state["history"] + [{"role": "assistant", "content": e.raw_content}]
+            return {"history": history, "answer": e.raw_content, "pending_tool": None}
+
         history = state["history"] + [{"role": "assistant", "content": decision.model_dump_json()}]
 
         if decision.tool:
             filter_dict = decision.filter.model_dump(mode="json", by_alias=True) if decision.filter else None
             return {"history": history, "pending_tool": decision.tool, "pending_filter": filter_dict}
-        return {"history": history, "answer": decision.answer, "pending_tool": None}
+
+        if decision.answer:
+            return {"history": history, "answer": decision.answer, "pending_tool": None}
+
+        # Модель не смогла корректно заполнить ни tool, ни answer (случается на
+        # слабых провайдерах из семинаров) — не возвращаем пользователю пустоту,
+        # переспрашиваем тем же контекстом уже без структурированной схемы.
+        fallback_answer = await self._llm.complete(history)
+        return {"history": history, "answer": fallback_answer, "pending_tool": None}
 
     def _route_after_llm(self, state: _GraphState) -> str:
         return "tool" if state.get("pending_tool") else END
