@@ -3,12 +3,7 @@ from orchestrator.interfaces import Agent, ChatResult, DataStore, Ingestion
 
 
 class Orchestrator:
-    """Координирует импорт/чат, зависит только от собственных интерфейсов.
-
-    Аналитика (суммы, выборка по меткам) сервером больше не считается — это
-    read-путь поверх IndexedDB, которым агент пользуется напрямую через Tools
-    (см. docs/conventions.md), а дашборд — через gateway/storage на фронте.
-    """
+    """Координирует импорт и чат."""
 
     def __init__(self, ingestion: Ingestion, data_store: DataStore, agent: Agent):
         self._ingestion = ingestion

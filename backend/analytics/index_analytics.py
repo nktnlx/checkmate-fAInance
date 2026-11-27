@@ -1,5 +1,7 @@
-from agent.interfaces import Tools
-from core.schemas import Label, Transaction
+from langgraph.types import interrupt
+
+from agent.interfaces import Tools, TransactionFilter
+from core.schemas import Transaction
 from orchestrator.interfaces import DataStore, SummaryResult
 
 
@@ -7,25 +9,22 @@ class IndexAnalytics(DataStore, Tools):
     """Одна реализация на два интерфейса: DataStore (orchestrator, только запись) и
     Tools (agent, чтение/агрегация).
 
-    get_summary/get_labeled — тулы агента: в проде каждый вызывает interrupt() и
-    передаёт args на фронт — группировку и фильтрацию выполняет storage на клиенте
-    над IndexedDB, здесь — только приведение результата к общей pydantic-схеме. Для
-    мока interrupt() не вызывается. REST-эндпоинтов для дашборда (/analytics/*)
-    больше нет — тот же путь (gateway → storage → IndexedDB) дашборд использует
-    напрямую, без бэкенда, см. docs/conventions.md.
+    get_transactions/get_summary — тулы агента: каждый вызывает interrupt() и
+    передаёт args на фронт — выборку/агрегацию выполняет storage на клиенте над
+    IndexedDB и возвращает готовый результат, здесь он только приводится к общей
+    pydantic-схеме. Снаружи это обычные синхронные функции (interrupt() внутри —
+    исключение, см. docs/conventions.md «Как interrupt() устроен механически»).
     """
 
     def save(self, transactions: list[Transaction]) -> None:
-        # TODO: write-путь не уходит на фронт — операции уже пришли от ingestion,
-        # здесь фиксируется факт записи (реального состояния на сервере не хранится)
+        # Бэкенд не хранит выписку между запросами — записывать тут действительно
+        # нечего, операции уже у ingestion и дальше уходят в IndexedDB через gateway.
         pass
 
-    def get_summary(self, transactions: list[Transaction]) -> SummaryResult:
-        # TODO: interrupt({"tool": "get_summary", "args": {...}}) → storage считает
-        # суммы по категориям/месяцам над IndexedDB и возвращает агрегат
-        return SummaryResult(by_category={"groceries": 0.0}, by_month={"2026-01": 0.0})
+    def get_transactions(self, filter: TransactionFilter) -> list[Transaction]:
+        result = interrupt({"tool": "get_transactions", "args": filter.model_dump(mode="json", by_alias=True)})
+        return [Transaction(**row) for row in result["transactions"]]
 
-    def get_labeled(self, transactions: list[Transaction], label: Label) -> list[Transaction]:
-        # TODO: interrupt({"tool": "get_labeled", "args": {"label": label}}) → storage
-        # фильтрует операции по метке над IndexedDB
-        return []
+    def get_summary(self, filter: TransactionFilter) -> SummaryResult:
+        result = interrupt({"tool": "get_summary", "args": filter.model_dump(mode="json", by_alias=True)})
+        return SummaryResult(by_category=result["byCategory"], by_month=result["byMonth"])
