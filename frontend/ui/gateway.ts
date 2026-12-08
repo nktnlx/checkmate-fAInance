@@ -63,3 +63,24 @@ export interface Gateway {
   getSummary(filter?: TransactionFilter): Promise<SummaryResult>;
   askChat(question: string): Promise<string>;
 }
+
+// Персистентность чата (threadId + видимый лог) между HttpGateway и ui/index.ts
+// — см. storage/chat-session-store.ts. Простое key-value хранилище, а не
+// IndexedDB: данных мало (пара строк), не нужны ни индексы, ни транзакции —
+// localStorage синхронен и ровно нужного размера; реализация — BrowserStorage
+// в storage/browser-storage.ts, инжектируется ради тестируемости (без неё
+// юнит-тесты не подменят localStorage на фейк).
+export interface KeyValueStore {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+  remove(key: string): void;
+}
+
+export interface ChatMessage {
+  kind: "user" | "answer";
+  text: string;
+}
+
+// Зеркало backend Settings.thread_ttl_seconds (скользящее окно неактивности
+// чекпоинта агента в Redis) — держать в синхроне, если то число изменится.
+export const CHAT_SESSION_TTL_SECONDS = 1800;

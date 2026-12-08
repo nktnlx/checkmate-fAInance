@@ -1,3 +1,4 @@
+import type { ChatSessionStore } from "../storage/chat-session-store";
 import type { Gateway, Label, SummaryResult, Transaction } from "./gateway";
 import { categoryText, escapeHtml, formatDate, formatMoney, LABEL_TEXT, STATUS_TEXT } from "./format";
 
@@ -7,7 +8,7 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   return el as T;
 }
 
-export async function initUi(gateway: Gateway): Promise<void> {
+export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): Promise<void> {
   const fileInput = byId<HTMLInputElement>("file-input");
   const anotherButton = byId<HTMLButtonElement>("another-button");
   const chatForm = byId<HTMLFormElement>("chat-form");
@@ -18,7 +19,7 @@ export async function initUi(gateway: Gateway): Promise<void> {
     fileInput.value = "";
     if (!file) return;
     const transactions = await gateway.importStatement(file);
-    await showDashboard(transactions);
+    await showDashboard(transactions, { isNewImport: true });
   });
 
   anotherButton.addEventListener("click", () => {
@@ -40,10 +41,20 @@ export async function initUi(gateway: Gateway): Promise<void> {
     byId("dashboard").hidden = true;
   }
 
-  async function showDashboard(transactions: Transaction[]): Promise<void> {
+  async function showDashboard(transactions: Transaction[], options: { isNewImport: boolean }): Promise<void> {
     byId("upload").hidden = true;
     byId("dashboard").hidden = false;
-    byId("chat-log").innerHTML = "";
+
+    // Новая выписка — чат начинается с чистого листа (chatSession.clear() уже
+    // вызван в gateway.importStatement()). Обычная же загрузка страницы (та же
+    // выписка ещё жива) — восстанавливаем лог вместо того, чтобы его стереть.
+    const log = byId("chat-log");
+    log.innerHTML = "";
+    if (!options.isNewImport) {
+      for (const message of chatSession.loadMessages()) {
+        renderChatMessage(message.kind, message.text);
+      }
+    }
 
     byId("file-summary").textContent = `${transactions.length} операций`;
 
@@ -134,7 +145,7 @@ export async function initUi(gateway: Gateway): Promise<void> {
       </table>`;
   }
 
-  function appendChatMessage(kind: "user" | "answer", text: string): void {
+  function renderChatMessage(kind: "user" | "answer", text: string): void {
     const log = byId("chat-log");
     const message = document.createElement("div");
     message.className = `msg ${kind}`;
@@ -143,9 +154,14 @@ export async function initUi(gateway: Gateway): Promise<void> {
     log.scrollTop = log.scrollHeight;
   }
 
+  function appendChatMessage(kind: "user" | "answer", text: string): void {
+    renderChatMessage(kind, text);
+    chatSession.appendMessage({ kind, text });
+  }
+
   const existing = await gateway.getTransactions();
   if (existing.length > 0) {
-    await showDashboard(existing);
+    await showDashboard(existing, { isNewImport: false });
   } else {
     showUpload();
   }

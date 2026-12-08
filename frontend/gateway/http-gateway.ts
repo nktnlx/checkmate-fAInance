@@ -1,3 +1,4 @@
+import type { ChatSessionStore } from "../storage/chat-session-store";
 import type { Gateway, SummaryResult, Transaction, TransactionFilter } from "../ui/gateway";
 import type { ToolRunner } from "./interfaces";
 
@@ -27,12 +28,15 @@ export class HttpGateway implements Gateway {
   // Многоходовой диалог: тот же thread_id переиспользуется на следующих
   // вопросах этой же загруженной выписки (бэкенд сам достраивает историю —
   // см. LangGraphAgent.ask), поэтому вопрос 2 может опираться на ответ 1.
-  // Сброс — только при загрузке новой выписки (новый контекст для чата).
-  // Это внутреннее состояние реализации, не часть интерфейса Gateway/контракта
-  // ToolRunner — askChat(question) снаружи выглядит так же, как раньше.
-  private threadId: string | null = null;
-
-  constructor(private readonly toolRunner: ToolRunner) {}
+  // Хранится в ChatSessionStore (localStorage), а не в поле этого класса —
+  // переживает перезагрузку страницы, пока жива сама выписка. Сброс — только
+  // при загрузке новой выписки (новый контекст для чата). Это внутреннее
+  // состояние реализации, не часть интерфейса Gateway/контракта ToolRunner —
+  // askChat(question) снаружи выглядит так же, как раньше.
+  constructor(
+    private readonly toolRunner: ToolRunner,
+    private readonly chatSession: ChatSessionStore,
+  ) {}
 
   async importStatement(file: File): Promise<Transaction[]> {
     const formData = new FormData();
@@ -51,7 +55,7 @@ export class HttpGateway implements Gateway {
     // Бэкенд ничего не хранит — операции сразу же кладём в IndexedDB через storage,
     // чтобы дашборд мог их потом перечитать без повторного похода на бэк.
     await this.toolRunner.runTool("save_transactions", { transactions });
-    this.threadId = null;
+    this.chatSession.clear();
 
     return transactions;
   }
@@ -72,7 +76,10 @@ export class HttpGateway implements Gateway {
   }
 
   async askChat(question: string): Promise<string> {
-    let response = await postJson<ChatResponse>("/chat/message", { question, thread_id: this.threadId });
+    let response = await postJson<ChatResponse>("/chat/message", {
+      question,
+      thread_id: this.chatSession.loadThreadId(),
+    });
 
     while (response.status === "need_data") {
       const result = await this.toolRunner.runTool(response.tool ?? "", response.tool_args ?? {});
@@ -82,7 +89,7 @@ export class HttpGateway implements Gateway {
       });
     }
 
-    this.threadId = response.thread_id;
+    this.chatSession.saveThreadId(response.thread_id);
     return response.answer ?? "";
   }
 }
