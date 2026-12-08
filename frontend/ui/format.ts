@@ -19,11 +19,25 @@ export function escapeHtml(value: string): string {
 
 export const CATEGORY_TEXT: Record<string, string> = {
   groceries: "Продукты",
+  dining: "Кафе, рестораны и доставка еды",
+  clothing: "Одежда и обувь",
+  home_goods: "Товары для дома",
+  electronics: "Электроника и техника",
+  general_retail: "Универсальные магазины",
+  marketplaces: "Маркетплейсы",
   transport: "Транспорт",
-  entertainment: "Развлечения",
-  utilities: "Коммуналка",
+  travel: "Путешествия",
+  housing: "Жильё и аренда",
+  utilities: "ЖКХ и связь",
   health: "Здоровье",
-  other: "Другое",
+  entertainment: "Развлечения",
+  online_services: "Онлайн-сервисы",
+  salary: "Зарплата",
+  other_income: "Другие известные поступления",
+  transfers: "Переводы и пополнения",
+  cash: "Наличные",
+  financial_services: "Финансовые услуги",
+  other: "Требует уточнения",
 };
 
 export const LABEL_TEXT: Record<Label, string> = {
