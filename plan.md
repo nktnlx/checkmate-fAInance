@@ -145,7 +145,7 @@ Executed by `/wave-planning:wave-execute`. See that skill for the worktree, disp
 ```yaml status
 base_branch: wave/agent-rewrite
 integration_branch: wave/integration
-integration_head: none
+integration_head: cf1224b923bed1f86e968994a3e2d1b8b56fcda9
 W1: pending
 W2: pending
 W3: pending
