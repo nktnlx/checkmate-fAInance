@@ -146,10 +146,10 @@ Executed by `/wave-planning:wave-execute`. See that skill for the worktree, disp
 base_branch: wave/agent-rewrite
 integration_branch: wave/integration
 integration_head: cf1224b923bed1f86e968994a3e2d1b8b56fcda9
-W1: pending
+W1: running
 W2: pending
 W3: pending
-P1a: pending
+P1a: running
 P2a: pending
 P3a: pending
 P4a: pending
