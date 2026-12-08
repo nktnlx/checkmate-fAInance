@@ -429,6 +429,11 @@ _FILTER_KEYS = {
 _ALIASES = {"dateFrom": "date_from", "dateTo": "date_to", "orderBy": "order_by", "orderDir": "order_dir"}
 _QUERY_KEYS = {"group_by", "metric", "groupBy"}
 _WRAPPER_KEYS = {"filter", "query"}
+# Не часть схемы filter/query — это опция рендеринга ответа тула (F2.4, DETAILED/
+# CONCISE), которую langgraph_agent.py кладёт в tool_calls[i]["args"] рядом с
+# filter/query. G4 валидирует только filter/query, этот ключ ей не принадлежит
+# и не должен считаться "неизвестным параметром".
+_NON_FILTER_TOP_LEVEL_KEYS = {"response_format"}
 
 
 def _args_dict(args: Any) -> dict | None:
@@ -470,6 +475,8 @@ def _split_args(args: dict) -> tuple[dict, dict, list[str]]:
                         unknown.append(f"query.{qk}")
             elif v is not None:
                 unknown.append("query")
+        elif k in _NON_FILTER_TOP_LEVEL_KEYS:
+            continue
         else:
             put_filter({k: v})
     return flt, qry, unknown

@@ -218,17 +218,17 @@ def test_computes_hallucination_and_refusal_metrics():
     assert d["n_refusal_expected"] == 2
 
 
-def test_known_issue_real_tool_call_args_trip_g4_response_format_key():
-    """Документирует обнаруженный дефект интеграции F2+F3 (вне скоупа этой фазы,
-    см. CONCERNS в финальном отчёте): `_tool_node` в langgraph_agent.py кладёт в
-    `tool_calls[i]["args"]` словарь `{"filter":.., "query":.., "response_format":..}`,
-    а `g4_tool_args`/`validate_tool_call` в guardrails.py не знает про ключ
-    `response_format` и считает его «неизвестным параметром» — поэтому ЛЮБОЙ
-    реальный вызов тула через LangGraphAgent с реальными ALL_GUARDRAILS сейчас
-    всегда получает нарушение G4, даже с валидными filter/query. Файлы, где это
-    нужно чинить (`agent/guardrails.py`, `agent/langgraph_agent.py`), не входят в
-    paths, которыми владеет фаза F4 — тест фиксирует текущее поведение, а не
-    приемлемость этого поведения."""
+def test_real_tool_call_args_do_not_trip_g4_response_format_key():
+    """Регрессия на пофикшенный дефект интеграции F2+F3: `_tool_node` в
+    langgraph_agent.py кладёт в `tool_calls[i]["args"]` словарь
+    `{"filter":.., "query":.., "response_format":..}`, а `g4_tool_args`/
+    `validate_tool_call`/`_split_args` в guardrails.py раньше не знали про ключ
+    `response_format` и считали его «неизвестным параметром» — из-за этого ЛЮБОЙ
+    реальный вызов тула через LangGraphAgent с реальными ALL_GUARDRAILS получал
+    нарушение G4, даже с валидными filter/query. `_split_args` теперь явно
+    игнорирует `response_format` как known top-level ключ рендеринга ответа, не
+    принадлежащий схеме filter/query — проверяем, что реальный вызов с валидным
+    пустым фильтром больше не получает отказ."""
     rows = [make_transaction(id="g1", amount=-100.0)]
     llm = FakeLLM(
         [
@@ -241,8 +241,7 @@ def test_known_issue_real_tool_call_args_trip_g4_response_format_key():
     result = asyncio.run(agent.ask("Сколько я потратил?"))
 
     assert result.status == "done"
-    assert "response_format" in result.answer
-    assert "Не могу дать такой ответ" in result.answer
+    assert result.answer == "Вы потратили 100 рублей."
 
 
 def test_answer_is_refusal_helper():
