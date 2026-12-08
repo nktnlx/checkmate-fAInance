@@ -19,6 +19,10 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "Неизвестная ошибка";
 }
 
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
 export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): Promise<void> {
   const fileInput = byId<HTMLInputElement>("file-input");
   const dropzone = byId<HTMLLabelElement>("dropzone");
@@ -327,6 +331,13 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       chatStatus.textContent = "";
     } catch (error) {
       pending.remove();
+      // Вопрос оборван сменой выписки (Gateway.clearStatement) — он больше не
+      // относится к текущему экрану: не показываем по нему ошибку и не
+      // оставляем статус "Сверяю операции…" висеть поверх уже новой выписки.
+      if (isAbortError(error)) {
+        chatStatus.textContent = "";
+        return;
+      }
       chatStatus.textContent = `Не удалось получить ответ: ${errorText(error)}`;
       chatStatus.classList.add("is-error");
       chatInput.value = question;

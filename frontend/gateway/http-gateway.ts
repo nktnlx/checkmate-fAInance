@@ -10,11 +10,12 @@ interface ChatResponse {
   tool_args?: Record<string, unknown>;
 }
 
-async function postJson<T>(path: string, body: unknown): Promise<T> {
+async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
 
   if (!response.ok) {
@@ -38,7 +39,14 @@ export class HttpGateway implements Gateway {
     private readonly chatSession: ChatSessionStore,
   ) {}
 
+  // Текущий в-полёте askChat (если есть) — clearStatement() обрывает именно
+  // его, чтобы ответ на вопрос по СТАРОЙ выписке не дописался в чат новой
+  // (см. Gateway.clearStatement).
+  private chatAbortController: AbortController | null = null;
+
   async importStatement(file: File): Promise<Transaction[]> {
+    await this.clearStatement();
+
     const formData = new FormData();
     formData.append("file", file);
 
@@ -55,9 +63,25 @@ export class HttpGateway implements Gateway {
     // Бэкенд ничего не хранит — операции сразу же кладём в IndexedDB через storage,
     // чтобы дашборд мог их потом перечитать без повторного похода на бэк.
     await this.toolRunner.runTool("save_transactions", { transactions });
-    this.chatSession.clear();
 
     return transactions;
+  }
+
+  async clearStatement(): Promise<void> {
+    const threadId = this.chatSession.loadThreadId();
+
+    this.chatAbortController?.abort();
+    this.chatAbortController = null;
+    this.chatSession.clear();
+    await this.toolRunner.runTool("save_transactions", { transactions: [] });
+
+    if (threadId) {
+      try {
+        await postJson("/chat/stop", { thread_id: threadId });
+      } catch {
+        // best-effort — недоступность бэкенда не должна блокировать смену выписки
+      }
+    }
   }
 
   async getTransactions(filter: TransactionFilter = {}): Promise<Transaction[]> {
@@ -76,20 +100,31 @@ export class HttpGateway implements Gateway {
   }
 
   async askChat(question: string): Promise<string> {
-    let response = await postJson<ChatResponse>("/chat/message", {
-      question,
-      thread_id: this.chatSession.loadThreadId(),
-    });
+    const controller = new AbortController();
+    this.chatAbortController = controller;
 
-    while (response.status === "need_data") {
-      const result = await this.toolRunner.runTool(response.tool ?? "", response.tool_args ?? {});
-      response = await postJson<ChatResponse>("/chat/continue", {
-        thread_id: response.thread_id,
-        result,
-      });
+    try {
+      let response = await postJson<ChatResponse>(
+        "/chat/message",
+        { question, thread_id: this.chatSession.loadThreadId() },
+        controller.signal,
+      );
+
+      while (response.status === "need_data") {
+        const result = await this.toolRunner.runTool(response.tool ?? "", response.tool_args ?? {});
+        response = await postJson<ChatResponse>(
+          "/chat/continue",
+          { thread_id: response.thread_id, result },
+          controller.signal,
+        );
+      }
+
+      this.chatSession.saveThreadId(response.thread_id);
+      return response.answer ?? "";
+    } finally {
+      if (this.chatAbortController === controller) {
+        this.chatAbortController = null;
+      }
     }
-
-    this.chatSession.saveThreadId(response.thread_id);
-    return response.answer ?? "";
   }
 }

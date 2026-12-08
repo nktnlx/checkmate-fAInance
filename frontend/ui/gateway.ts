@@ -62,6 +62,11 @@ export interface Gateway {
   getTransactions(filter?: TransactionFilter): Promise<Transaction[]>;
   getSummary(filter?: TransactionFilter): Promise<SummaryResult>;
   askChat(question: string): Promise<string>;
+  // Сбрасывает текущую выписку и чат вне загрузки новой: обрывает зависший
+  // askChat (если есть), чистит IndexedDB/chatSession и уведомляет бэкенд,
+  // чтобы он прервал обработку текущего треда, если она ещё идёт — иначе её
+  // ответ допишется уже в чат следующей выписки (см. HttpGateway.clearStatement).
+  clearStatement(): Promise<void>;
 }
 
 // Персистентность чата (threadId + видимый лог) между HttpGateway и ui/index.ts
