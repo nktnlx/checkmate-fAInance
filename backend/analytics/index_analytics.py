@@ -1,8 +1,8 @@
 from langgraph.types import interrupt
 
-from agent.interfaces import Tools, TransactionFilter
+from agent.interfaces import AgentSummaryResult, SummaryQuery, Tools, TransactionFilter
 from core.schemas import Transaction
-from orchestrator.interfaces import DataStore, SummaryResult
+from orchestrator.interfaces import DataStore
 
 
 class IndexAnalytics(DataStore, Tools):
@@ -25,6 +25,18 @@ class IndexAnalytics(DataStore, Tools):
         result = interrupt({"tool": "get_transactions", "args": filter.model_dump(mode="json", by_alias=True)})
         return [Transaction(**row) for row in result["transactions"]]
 
-    def get_summary(self, filter: TransactionFilter) -> SummaryResult:
-        result = interrupt({"tool": "get_summary", "args": filter.model_dump(mode="json", by_alias=True)})
-        return SummaryResult(by_category=result["byCategory"], by_month=result["byMonth"])
+    def get_summary(self, filter: TransactionFilter, query: SummaryQuery) -> AgentSummaryResult:
+        # Отдельное имя тула от дашбордового "get_summary" (Gateway.getSummary,
+        # зафиксированный byCategory/byMonth-контракт) — тот же storage на фронте
+        # обслуживает оба через IndexToolRunner.runTool, но с разной агрегацией и
+        # разным форматом результата, поэтому их нельзя смешивать под одним именем.
+        result = interrupt(
+            {
+                "tool": "get_summary_query",
+                "args": {
+                    "filter": filter.model_dump(mode="json", by_alias=True),
+                    "query": query.model_dump(mode="json"),
+                },
+            }
+        )
+        return AgentSummaryResult(group_by=result["group_by"], metric=result["metric"], values=result["values"])
