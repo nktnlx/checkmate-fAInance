@@ -44,6 +44,25 @@ def test_fixture_tools_is_independent_tools_impl_with_deterministic_data():
     assert [r.id for r in rows] == [r.id for r in rows_again]
 
 
+def test_fixture_tools_get_summary_defaults_to_completed_only():
+    """Регрессия: get_summary без явного status/statuses должен считать только
+    completed (см. docs/conventions.md и frontend/storage/index-tool-runner.ts) —
+    иначе эта фикстура расходится с продакшен-поведением и агрегаты в eval-датасете
+    тихо включают failed/pending/reversed операции как реально потраченные деньги."""
+    tools = FixtureTools()
+
+    total_no_filter = tools.get_summary(TransactionFilter(), _SummaryQueryStub())
+    assert total_no_filter.values["total"] == pytest.approx(
+        sum(r.amount for r in load_fixture_transactions() if r.status == Status.COMPLETED)
+    )
+
+    explicit_all_statuses = tools.get_summary(
+        TransactionFilter(statuses=[Status.COMPLETED, Status.PENDING, Status.FAILED, Status.REVERSED]),
+        _SummaryQueryStub(),
+    )
+    assert explicit_all_statuses.values["total"] == pytest.approx(sum(r.amount for r in load_fixture_transactions()))
+
+
 def test_uses_mock_tools_only():
     """Прогон мини-пайплайна не должен импортировать backend.analytics/backend.ingestion."""
     assert "analytics" not in sys.modules
@@ -60,7 +79,7 @@ def test_uses_mock_tools_only():
     # Фикстура изолирована от реальной аналитики/ингестии и после использования.
     assert "analytics" not in sys.modules
     assert "ingestion" not in sys.modules
-    assert len(rows) == 24
+    assert len(rows) == 25
 
 
 class _SummaryQueryStub:

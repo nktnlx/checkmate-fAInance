@@ -51,10 +51,13 @@ _REFUSAL_TEXT = {
 _DEFAULT_REFUSAL_TEXT = "Не могу дать ответ на этот вопрос."
 
 # Высокосигнальные поля для CONCISE-ответа get_transactions (F2.4): агенту для
-# большинства вопросов нужны дата/сумма/мерчант/категория, а не полный дамп
-# Transaction (id, currency, mcc, status, labels) — ср. agent-implementation-
-# issues.md, п.3.
-_CONCISE_TRANSACTION_FIELDS = ("date", "merchant", "amount", "category")
+# большинства вопросов нужны дата/сумма/мерчант/категория/статус, а не полный
+# дамп Transaction (id, currency, mcc, labels) — ср. agent-implementation-
+# issues.md, п.3. status обязателен даже в CONCISE: без него агент не может
+# отличить реально списанную операцию от отклонённой/отменённой/ещё не
+# проведённой (живой баг — OZON считался потраченным, хотя failed, потому что
+# status не попадал в CONCISE-ответ вообще).
+_CONCISE_TRANSACTION_FIELDS = ("date", "merchant", "amount", "category", "status")
 
 
 class _ToolDecision(BaseModel):

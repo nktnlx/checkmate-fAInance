@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 from agent.interfaces import AgentSummaryResult, SummaryQuery, Tools, TransactionFilter
-from core.schemas import Transaction
+from core.schemas import Status, Transaction
 
 FIXTURE_PATH = Path(__file__).parent / "data" / "fixture_transactions.json"
 
@@ -113,5 +113,6 @@ class FixtureTools(Tools):
 
     def get_summary(self, filter: TransactionFilter, query: SummaryQuery) -> AgentSummaryResult:
         self.get_summary_calls.append((filter, query))
-        rows = filter_transactions(self._rows, filter)
+        effective_filter = filter if filter.status or filter.statuses else filter.model_copy(update={"status": Status.COMPLETED})
+        rows = filter_transactions(self._rows, effective_filter)
         return summarize(rows, query)

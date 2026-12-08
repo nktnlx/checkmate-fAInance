@@ -22,5 +22,6 @@
   {"id": "t21", "date": "2026-02-16", "description": "Покупка техники", "merchant": "М.Видео", "amount": -12000.0, "currency": "RUB", "mcc": "5732", "category": "other", "status": "pending", "labels": []},
   {"id": "t22", "date": "2026-02-17", "description": "Перевод", "merchant": "Внешний перевод", "amount": -2000.0, "currency": "RUB", "mcc": null, "category": "other", "status": "failed", "labels": []},
   {"id": "t23", "date": "2026-02-19", "description": "Возврат средств", "merchant": "Интернет-магазин", "amount": -1000.0, "currency": "RUB", "mcc": null, "category": "other", "status": "reversed", "labels": []},
-  {"id": "t24", "date": "2026-02-21", "description": "Покупка продуктов", "merchant": "Пятёрочка", "amount": -4500.0, "currency": "RUB", "mcc": "5411", "category": "groceries", "status": "completed", "labels": ["anomaly"]}
+  {"id": "t24", "date": "2026-02-21", "description": "Покупка продуктов", "merchant": "Пятёрочка", "amount": -4500.0, "currency": "RUB", "mcc": "5411", "category": "groceries", "status": "completed", "labels": ["anomaly"]},
+  {"id": "t25", "date": "2026-01-24", "description": "Оплата заказа", "merchant": "OZON", "amount": -2390.0, "currency": "RUB", "mcc": "5399", "category": "other", "status": "failed", "labels": []}
 ]

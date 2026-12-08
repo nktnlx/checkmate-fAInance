@@ -270,7 +270,10 @@ def test_concise_shorter_than_detailed():
     detailed = agent._render_transactions(rows, "DETAILED")
     concise = agent._render_transactions(rows, "CONCISE")
 
-    assert len(concise) <= len(detailed) / 2
+    # Порог ослаблен с /2 до *0.7 после добавления status в CONCISE (живой баг:
+    # без status агент не видит, отклонена ли операция, и считает её потраченными
+    # деньгами) — CONCISE всё ещё заметно короче DETAILED, просто не вдвое.
+    assert len(concise) <= len(detailed) * 0.7
 
 
 def test_summary_concise_shorter_than_detailed():
