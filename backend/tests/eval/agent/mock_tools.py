@@ -50,7 +50,12 @@ def _matches(row: Transaction, filter: TransactionFilter) -> bool:
 def filter_transactions(rows: list[Transaction], filter: TransactionFilter) -> list[Transaction]:
     result = [row for row in rows if _matches(row, filter)]
     if filter.order_by is not None:
-        key = (lambda r: r.date) if filter.order_by == "date" else (lambda r: r.amount)
+        if filter.order_by == "date":
+            key = lambda r: r.date  # noqa: E731
+        elif filter.order_by == "amount_abs":
+            key = lambda r: abs(r.amount)  # noqa: E731
+        else:
+            key = lambda r: r.amount  # noqa: E731
         result = sorted(result, key=key, reverse=(filter.order_dir == "desc"))
     if filter.limit is not None:
         result = result[: filter.limit]

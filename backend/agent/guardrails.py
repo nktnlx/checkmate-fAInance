@@ -642,7 +642,7 @@ def validate_tool_call(tool: Any, args: Any) -> list[str]:
     d_to = _check_date("date_to", flt.get("date_to"), errors)
     if d_from and d_to and d_from > d_to:
         errors.append(f"date_from {d_from} позже date_to {d_to}")
-    _check_enum("order_by", flt.get("order_by"), {"date", "amount"}, errors)
+    _check_enum("order_by", flt.get("order_by"), {"date", "amount", "amount_abs"}, errors)
     _check_enum("order_dir", flt.get("order_dir"), {"asc", "desc"}, errors)
     limit = flt.get("limit")
     if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 1):

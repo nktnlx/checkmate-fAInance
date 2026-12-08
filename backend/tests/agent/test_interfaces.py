@@ -48,6 +48,12 @@ def test_transaction_filter_extended():
     assert top1.order_dir == "desc"
     assert top1.limit == 1
 
+    # amount_abs — сортировка по модулю суммы, без ловушки знака у "amount"
+    # (расходы отрицательны, "самая крупная трата" на amount+desc отдала бы
+    # самую мелкую — см. frontend/storage/index-tool-runner.test.ts)
+    top_abs = TransactionFilter(order_by="amount_abs", order_dir="desc", limit=1)
+    assert top_abs.order_by == "amount_abs"
+
     # alias dateFrom/dateTo по-прежнему работает (populate_by_name + by_alias dump)
     dated = TransactionFilter(date_from="2026-01-01", date_to="2026-01-31")
     dumped_dates = dated.model_dump(by_alias=True, exclude_none=True)

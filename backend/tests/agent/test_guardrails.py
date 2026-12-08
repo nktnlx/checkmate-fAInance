@@ -302,6 +302,7 @@ def test_g4_passes_valid_args():
     calls = [
         call("get_transactions", {"filter": {"statuses": ["failed", "reversed"], "order_by": "amount",
                                              "order_dir": "desc", "limit": 1}}),
+        call("get_transactions", {"order_by": "amount_abs", "order_dir": "desc", "limit": 1}),
         call("get_summary", {"filter": {"category": Category.GROCERIES, "dateFrom": "2026-01-01",
                                         "dateTo": "2026-01-31"}, "query": {"group_by": "category", "metric": "sum"}}),
         call("get_summary", {"label": Label.RECURRING.value, "direction": "expense", "group_by": "none",
@@ -321,6 +322,7 @@ def test_g4_passes_valid_args():
         ("get_transactions", {"date_from": "2026-02-30"}),
         ("get_transactions", {"date_from": "2026-03-01", "date_to": "2026-01-01"}),
         ("get_transactions", {"limit": 0}),
+        ("get_transactions", {"order_by": "amount_desc"}),
         ("get_transactions", {"categry": "groceries"}),
         ("get_transactions", {"status": "failed", "statuses": ["reversed"]}),
         ("get_transactions", {"group_by": "category"}),

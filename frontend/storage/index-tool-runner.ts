@@ -59,9 +59,14 @@ export function sortAndLimit(rows: Transaction[], filter: TransactionFilter): Tr
   if (filter.order_by) {
     const key = filter.order_by;
     const dir = filter.order_dir === "desc" ? -1 : 1;
+    const valueOf = (row: Transaction): number | string => {
+      if (key === "amount_abs") return Math.abs(row.amount);
+      if (key === "amount") return row.amount;
+      return row.date;
+    };
     result = [...result].sort((a, b) => {
-      const av = key === "amount" ? a.amount : a.date;
-      const bv = key === "amount" ? b.amount : b.date;
+      const av = valueOf(a);
+      const bv = valueOf(b);
       if (av === bv) return 0;
       return av < bv ? -dir : dir;
     });

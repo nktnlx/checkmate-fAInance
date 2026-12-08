@@ -24,6 +24,13 @@ class TransactionFilter(BaseModel):
 
     order_by/order_dir/limit — сортировка и ограничение числа результатов для
     get_transactions (топ-N, «самая дорогая операция» и т.п.).
+
+    order_by="amount" сортирует по знаковому значению — расходы отрицательны,
+    поэтому "самая крупная трата" на amount+desc — это ловушка знака (desc даёт
+    число ближе к нулю, то есть самую мелкую трату, а не крупную; нужен был бы
+    asc). order_by="amount_abs" сортирует по |amount| — однозначный выбор для
+    «самая дорогая/крупная операция» независимо от direction/знака, desc даёт
+    крупнейшую по модулю операцию первой. См. system_prompt.md.
     """
 
     model_config = ConfigDict(populate_by_name=True)
@@ -36,7 +43,7 @@ class TransactionFilter(BaseModel):
     merchant: str | None = None
     date_from: str | None = Field(default=None, alias="dateFrom")
     date_to: str | None = Field(default=None, alias="dateTo")
-    order_by: Literal["date", "amount"] | None = None
+    order_by: Literal["date", "amount", "amount_abs"] | None = None
     order_dir: Literal["asc", "desc"] | None = None
     limit: int | None = None
 

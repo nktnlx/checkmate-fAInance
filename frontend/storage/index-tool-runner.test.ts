@@ -95,4 +95,16 @@ describe("sortAndLimit", () => {
     const result = sortAndLimit(rows, { order_by: "amount", order_dir: "asc", limit: 3 });
     expect(result.map((r) => r.id)).toEqual(["anomaly", "groceries-1", "failed"]);
   });
+
+  // Фикс ловушки знака: amount_abs сортирует по модулю суммы, поэтому
+  // order_dir=desc однозначно даёт крупнейшую по модулю операцию первой —
+  // независимо от direction/знака, без риска перепутать asc/desc.
+  it("order_by=amount_abs + order_dir=desc находит самую крупную операцию по модулю, без ловушки знака", () => {
+    const expenses = rows.filter((r) => matchesFilter(r, { direction: "expense" }));
+    const result = sortAndLimit(expenses, { order_by: "amount_abs", order_dir: "desc", limit: 1 });
+    expect(result[0].id).toBe("anomaly"); // -45000, крупнейшая по модулю трата
+
+    const all = sortAndLimit(rows, { order_by: "amount_abs", order_dir: "desc", limit: 1 });
+    expect(all[0].id).toBe("salary"); // +72000 — крупнейшая операция по модулю вообще
+  });
 });

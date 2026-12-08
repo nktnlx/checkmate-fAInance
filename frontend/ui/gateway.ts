@@ -38,7 +38,7 @@ export interface TransactionFilter {
   merchant?: string;
   dateFrom?: string;
   dateTo?: string;
-  order_by?: "date" | "amount";
+  order_by?: "date" | "amount" | "amount_abs";
   order_dir?: "asc" | "desc";
   limit?: number;
 }
