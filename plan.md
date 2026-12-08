@@ -145,12 +145,12 @@ Executed by `/wave-planning:wave-execute`. See that skill for the worktree, disp
 ```yaml status
 base_branch: wave/agent-rewrite
 integration_branch: wave/integration
-integration_head: 8e6298e7a236f6d740382fc49415c5d91ddb57bb
+integration_head: 4e7ba052dff14fadf171b26006ad7e9f47203927
 W1: done
 W2: done
-W3: running
+W3: done
 P1a: done
 P2a: done
 P3a: done
-P4a: running
+P4a: done
 ```
