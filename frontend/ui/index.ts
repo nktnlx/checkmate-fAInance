@@ -63,8 +63,44 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     if (file) void importFile(file);
   });
 
-  byId<HTMLButtonElement>("another-button").addEventListener("click", () => {
-    showUpload("Текущая выписка останется доступна до успешной загрузки новой.");
+  const anotherButton = byId<HTMLButtonElement>("another-button");
+  const anotherConfirm = byId<HTMLElement>("another-confirm");
+
+  function setAnotherConfirmOpen(open: boolean): void {
+    anotherConfirm.hidden = !open;
+    anotherButton.setAttribute("aria-expanded", String(open));
+  }
+
+  anotherButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setAnotherConfirmOpen(anotherConfirm.hidden);
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!anotherConfirm.hidden && !anotherConfirm.contains(event.target as Node)) {
+      setAnotherConfirmOpen(false);
+    }
+  });
+
+  byId<HTMLButtonElement>("another-confirm-no").addEventListener("click", () => {
+    setAnotherConfirmOpen(false);
+  });
+
+  const anotherConfirmYes = byId<HTMLButtonElement>("another-confirm-yes");
+  let isClearing = false;
+
+  anotherConfirmYes.addEventListener("click", () => {
+    if (isClearing) return;
+    isClearing = true;
+    setAnotherConfirmOpen(false);
+    void (async () => {
+      try {
+        await gateway.clearStatement();
+        showUpload("Текущая выписка очищена. Загрузите новую, чтобы продолжить.");
+      } finally {
+        isClearing = false;
+      }
+    })();
   });
 
   chatForm.addEventListener("submit", (event) => {

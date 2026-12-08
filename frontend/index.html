@@ -69,9 +69,18 @@
             <h1 id="dashboard-title">Ваши деньги —<br /><em>по полочкам.</em></h1>
             <p id="file-summary" class="dashboard-caption"></p>
           </div>
-          <button id="another-button" class="text-button" type="button">
-            <span aria-hidden="true">＋</span> Другая выписка
-          </button>
+          <div class="another-statement">
+            <button id="another-button" class="text-button" type="button" aria-haspopup="true" aria-expanded="false">
+              <span aria-hidden="true">＋</span> Другая выписка
+            </button>
+            <div id="another-confirm" class="confirm-popover" role="dialog" aria-label="Подтверждение смены выписки" hidden>
+              <p>Текущая выписка и чат по ней будут очищены и не восстановятся. Продолжить?</p>
+              <div class="confirm-actions">
+                <button id="another-confirm-yes" class="confirm-button danger" type="button">Да, очистить</button>
+                <button id="another-confirm-no" class="confirm-button" type="button">Отмена</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <p id="dashboard-status" class="dashboard-status" role="status" aria-live="polite"></p>

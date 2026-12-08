@@ -368,6 +368,62 @@ h1 em {
   color: var(--orange);
 }
 
+.another-statement {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.confirm-popover {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  width: 260px;
+  padding: 16px;
+  border: 1px solid var(--orange);
+  border-radius: 2px;
+  background: var(--orange-light);
+  box-shadow: 0 8px 24px rgba(36, 42, 39, 0.12);
+}
+
+.confirm-popover p {
+  margin: 0 0 14px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirm-button {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.confirm-button:hover {
+  border-color: var(--muted);
+}
+
+.confirm-button.danger {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--paper);
+}
+
+.confirm-button.danger:hover {
+  background: #a85c39;
+}
+
 .dashboard-status {
   min-height: 0;
   margin: -20px 0 18px;
