@@ -148,9 +148,9 @@ integration_branch: wave/integration
 integration_head: 8e6298e7a236f6d740382fc49415c5d91ddb57bb
 W1: done
 W2: done
-W3: pending
+W3: running
 P1a: done
 P2a: done
 P3a: done
-P4a: pending
+P4a: running
 ```
