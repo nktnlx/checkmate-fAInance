@@ -125,9 +125,9 @@ Executed by `/wave-planning:wave-execute`. See that skill for the worktree, disp
 ## Status
 
 ```yaml status
-base_branch: none
+base_branch: feature/agent
 integration_branch: wave/integration
-integration_head: none
+integration_head: 6693310
 W1: pending
 W2: pending
 W3: pending
