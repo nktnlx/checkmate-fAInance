@@ -40,11 +40,11 @@ rationale: "Расширение общего LLM-интерфейса (испо
 id: P5b
 spec: F5
 steps: [F5.2, F5.3]
-owns: [backend/agent/langgraph_agent.py, backend/tests/agent/test_langgraph_agent.py, backend/tests/eval/agent/test_eval_pipeline.py]
+owns: [backend/agent/langgraph_agent.py, backend/tests/agent/test_langgraph_agent.py, backend/tests/eval/agent/test_eval_pipeline.py, backend/core/llm.py]
 depends_on: [P5a]
 model: opus
 score: {scope: 2, ambiguity: 1, risk: 1, reasoning: 2}
-rationale: "Переработка агентского цикла и схемы решения тула/ответа вместе с тестами, которые конструируют старые decision-классы напрямую (test_eval_pipeline.py), - кросс-модульная, алгоритмически нетривиальная работа с риском задеть гардрейлы/бюджет вызовов"
+rationale: "Переработка агентского цикла и схемы решения тула/ответа вместе с тестами, которые конструируют старые decision-классы напрямую (test_eval_pipeline.py), - кросс-модульная, алгоритмически нетривиальная работа с риском задеть гардрейлы/бюджет вызовов. Дополнительно владеет core/llm.py: после того как FakeLLM в обоих тестовых файлах получит мок complete_with_tools, возвращает @abstractmethod на этот метод в LLM (P5a намеренно оставил его неабстрактным, чтобы не трогать чужие тестовые файлы - см. CONCERNS P5a)"
 ```
 
 ```yaml phase
@@ -73,7 +73,7 @@ rationale: "Синхронизация промпта и конвенций с �
 | Phase | Owns |
 |---|---|
 | P5a | backend/core/llm.py, backend/tests/core/test_llm.py |
-| P5b | backend/agent/langgraph_agent.py, backend/tests/agent/test_langgraph_agent.py, backend/tests/eval/agent/test_eval_pipeline.py |
+| P5b | backend/agent/langgraph_agent.py, backend/tests/agent/test_langgraph_agent.py, backend/tests/eval/agent/test_eval_pipeline.py, backend/core/llm.py |
 | P5c | backend/agent/prompts/system_prompt.md, docs/conventions.md |
 
 ### Context graph
