@@ -45,7 +45,14 @@ from core.schemas import Category, Label, Status
 Guardrail = Callable[[dict], GuardrailResult]
 
 DEFAULT_TOOL_CALL_BUDGET = 5
-READ_ONLY_TOOLS = frozenset({"get_transactions", "get_summary"})
+READ_ONLY_TOOLS = frozenset({"get_transactions", "get_summary", "calculate"})
+
+# operation для тула `calculate` (см. langgraph_agent._calculate) — точная
+# арифметика над уже полученными числами вместо счёта «на глаз» в тексте
+# ответа. sum/average принимают любое число operands (≥ 1); diff — минимум 2
+# (первый минус сумма остальных); ratio/percent/percent_change — ровно 2.
+CALC_OPERATIONS = frozenset({"sum", "average", "diff", "ratio", "percent", "percent_change"})
+_CALC_PAIR_ONLY = frozenset({"ratio", "percent", "percent_change"})
 
 # --------------------------------------------------------------------------- #
 # Общие утилиты
@@ -634,6 +641,27 @@ def _check_date(name: str, value: Any, errors: list[str]) -> date | None:
         return None
 
 
+def _validate_calculate_args(plain: dict) -> list[str]:
+    errors: list[str] = []
+    for k in plain:
+        if k not in {"operation", "operands"}:
+            errors.append(f"calculate: неизвестный параметр {k!r}")
+    operation = plain.get("operation")
+    if operation not in CALC_OPERATIONS:
+        errors.append(f"calculate: operation={operation!r} — ожидается одно из {sorted(CALC_OPERATIONS)}")
+    operands = plain.get("operands")
+    if not isinstance(operands, list) or not operands or not all(_is_number(x) for x in operands):
+        errors.append(f"calculate: operands={operands!r} — ожидается непустой список чисел")
+        return errors
+    if operation in _CALC_PAIR_ONLY and len(operands) != 2:
+        errors.append(f"calculate: operation={operation!r} требует ровно 2 operands, получено {len(operands)}")
+    elif operation == "diff" and len(operands) < 2:
+        errors.append("calculate: operation='diff' требует минимум 2 operands")
+    if operation in _CALC_PAIR_ONLY and len(operands) == 2 and operands[1] == 0:
+        errors.append("calculate: operands[1] = 0 — деление на ноль")
+    return errors
+
+
 def validate_tool_call(tool: Any, args: Any) -> list[str]:
     """Ошибки валидации одного вызова тула (пустой список — всё корректно)."""
     errors: list[str] = []
@@ -643,6 +671,10 @@ def validate_tool_call(tool: Any, args: Any) -> list[str]:
     plain = _args_dict(args)
     if plain is None:
         return [f"{tool}: args должны быть объектом, получено {type(args).__name__}"]
+    if tool == "calculate":
+        # Свой набор аргументов (operation/operands), не filter/query —
+        # _split_args сюда не подходит.
+        return _validate_calculate_args(plain)
     flt, qry, unknown = _split_args(plain)
     for k in unknown:
         errors.append(f"{tool}: неизвестный параметр {k!r}")

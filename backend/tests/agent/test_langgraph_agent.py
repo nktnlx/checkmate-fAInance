@@ -474,3 +474,46 @@ def test_followup_without_new_tool_call_is_grounded_by_prior_turn_in_same_thread
 
     assert result2.status == "done"
     assert result2.answer == "Да, верно, именно 861,00, как я и говорил."
+
+
+# --- calculate: арифметика над уже полученными числами, без хождения в Tools ---
+
+
+def test_calculate_tool_sums_operands_without_calling_tools():
+    tools = FakeTools([])
+    llm = FakeLLM(
+        [
+            _Decision(
+                decision=_ToolDecision(type="tool", tool="calculate", operation="sum", operands=[100.0, 250.5, 49.5])
+            ),
+            _Decision(decision=_AnswerDecision(type="answer", answer="Сумма — 400,00.")),
+        ]
+    )
+    agent = make_agent(tools, llm, guardrails=ALL_GUARDRAILS)
+
+    result = asyncio.run(agent.ask("Сложи три числа"))
+
+    assert result.status == "done"
+    assert result.answer == "Сумма — 400,00."
+    assert tools.calls == []  # calculate не трогает Tools/IndexAnalytics
+
+
+def test_calculate_invalid_args_is_recoverable():
+    tools = FakeTools([])
+    llm = FakeLLM(
+        [
+            _Decision(decision=_ToolDecision(type="tool", tool="calculate", operation="ratio", operands=[1.0, 0.0])),
+            _Decision(
+                decision=_ToolDecision(type="tool", tool="calculate", operation="sum", operands=[1.0, 2.0])
+            ),
+            _Decision(decision=_AnswerDecision(type="answer", answer="Готово: 3,00.")),
+        ]
+    )
+    agent = make_agent(tools, llm, guardrails=ALL_GUARDRAILS)
+
+    result = asyncio.run(agent.ask("Раздели на ноль"))
+
+    assert result.status == "done"
+    assert result.answer == "Готово: 3,00."
+    error_messages = [m["content"] for m in llm.calls[1]["messages"] if m["role"] == "user"]
+    assert any("Ошибка вызова тула" in c for c in error_messages)

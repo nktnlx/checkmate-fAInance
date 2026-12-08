@@ -60,6 +60,24 @@ _DEFAULT_REFUSAL_TEXT = "Не могу дать ответ на этот воп�
 _CONCISE_TRANSACTION_FIELDS = ("date", "merchant", "amount", "category", "status")
 
 
+def _calculate(operation: str, operands: list[float]) -> float:
+    """Арифметика тула `calculate` (см. _tool_node). Вызывается только после
+    guardrails.validate_tool_call — operation/operands уже проверены (непустой
+    список чисел, нужная арность, не деление на 0), поэтому здесь без повторных
+    защитных проверок."""
+    if operation == "sum":
+        return sum(operands)
+    if operation == "average":
+        return sum(operands) / len(operands)
+    if operation == "diff":
+        return operands[0] - sum(operands[1:])
+    if operation == "ratio":
+        return operands[0] / operands[1]
+    if operation == "percent":
+        return operands[0] / operands[1] * 100
+    return abs(operands[0] - operands[1]) / operands[1] * 100  # percent_change
+
+
 class _ToolDecision(BaseModel):
     """Решение «вызвать тул за данными».
 
@@ -71,12 +89,20 @@ class _ToolDecision(BaseModel):
 
     response_format — DETAILED/CONCISE (F2.4): CONCISE отдаёт только
     высокосигнальные поля, разумный выбор по умолчанию для экономии контекста.
+
+    operation/operands — аргументы тула `calculate` (см. _tool_node/_calculate):
+    точная арифметика над уже полученными числами (сумма N агрегатов, разница,
+    отношение, процент, процентное изменение) — не через Tools/IndexAnalytics
+    (это не данные выписки, а пересчёт уже полученных чисел), поэтому отдельные
+    поля, а не filter/query.
     """
 
     type: Literal["tool"]
-    tool: Literal["get_transactions", "get_summary"]
+    tool: Literal["get_transactions", "get_summary", "calculate"]
     filter: dict | None = None
     query: dict | None = None
+    operation: str | None = None
+    operands: list[float] | None = None
     response_format: Literal["DETAILED", "CONCISE"] = "CONCISE"
 
 
@@ -220,7 +246,10 @@ class LangGraphAgent(Agent):
 
         if isinstance(choice, _ToolDecision):
             history = state["history"] + [{"role": "assistant", "content": decision.model_dump_json()}]
-            args = {"filter": choice.filter, "query": choice.query, "response_format": choice.response_format}
+            if choice.tool == "calculate":
+                args = {"operation": choice.operation, "operands": choice.operands}
+            else:
+                args = {"filter": choice.filter, "query": choice.query, "response_format": choice.response_format}
             return {"history": history, "pending_tool": choice.tool, "pending_args": args}
 
         return self._finalize(state, state["history"], choice.answer)
@@ -313,8 +342,6 @@ class LangGraphAgent(Agent):
     async def _tool_node(self, state: _GraphState) -> dict:
         tool = state["pending_tool"]
         args = state.get("pending_args") or {}
-        response_format = args.get("response_format") or "CONCISE"
-        filter_dict = args.get("filter") or {}
 
         # G4 — та же проверка, что валидирует tool_calls постфактум в _finalize
         # (guardrails.validate_tool_call), только здесь выполняется ДО вызова
@@ -329,6 +356,20 @@ class LangGraphAgent(Agent):
             return self._tool_error(
                 state, "; ".join(arg_errors) + ". Вызови тул снова с исправленными аргументами."
             )
+
+        if tool == "calculate":
+            # Чистая арифметика над уже полученными числами — не ходит в
+            # Tools/IndexAnalytics (это не данные выписки), поэтому не нуждается
+            # ни в TransactionFilter, ни в interrupt(): считается синхронно
+            # прямо здесь. arg_errors выше уже проверил operation/operands, так
+            # что _calculate доверяет входу без повторной защитной проверки.
+            result = _calculate(args["operation"], args["operands"])
+            tool_calls = state.get("tool_calls", []) + [{"tool": tool, "args": args, "result": result}]
+            history = state["history"] + [{"role": "user", "content": f"Результат тула: {result}"}]
+            return {"history": history, "rounds": state["rounds"] + 1, "pending_tool": None, "tool_calls": tool_calls}
+
+        response_format = args.get("response_format") or "CONCISE"
+        filter_dict = args.get("filter") or {}
 
         try:
             filter_ = TransactionFilter.model_validate(filter_dict)
