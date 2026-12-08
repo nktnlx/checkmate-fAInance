@@ -106,6 +106,14 @@ class _GraphState(TypedDict, total=False):
     pending_tool: str | None
     pending_args: dict | None
     answer: str | None
+    # Гардрейл-ориентированная история хода (не путать с history выше — это
+    # LLM-транскрипт для промпта): по ходу на вопрос, {question, answer,
+    # tool_calls, refused}, см. guardrails.py docstring про опциональный ключ
+    # "history" в контексте. Без этого G1/G8/G9 видят только tool_calls
+    # ТЕКУЩЕГО хода — follow-up-вопрос, отвечённый по числам из предыдущего
+    # хода того же треда (без нового вызова тула), ложно считался бы
+    # незаземлённым.
+    turn_summaries: list[dict]
 
 
 class LangGraphAgent(Agent):
@@ -233,6 +241,12 @@ class LangGraphAgent(Agent):
             "question": state.get("question", ""),
             "draft_answer": draft_answer,
             "tool_calls": state.get("tool_calls", []),
+            # Предыдущие ходы ЭТОГО ЖЕ треда (не текущий — его ещё нет в
+            # turn_summaries на момент вызова) — G1/G8/G9 считают числа и факты
+            # из них заземлёнными, иначе follow-up-вопрос, отвеченный по уже
+            # полученным ранее числам без нового вызова тула, ложно считался бы
+            # галлюцинацией.
+            "history": state.get("turn_summaries", []),
         }
 
         violations: list[GuardrailViolation] = []
@@ -252,7 +266,15 @@ class LangGraphAgent(Agent):
             answer = draft_answer
 
         final_history = history + [{"role": "assistant", "content": answer}]
-        return {"history": final_history, "answer": answer, "pending_tool": None}
+        turn_summaries = state.get("turn_summaries", []) + [
+            {
+                "question": context["question"],
+                "answer": answer,
+                "tool_calls": context["tool_calls"],
+                "refused": bool(violations),
+            }
+        ]
+        return {"history": final_history, "answer": answer, "pending_tool": None, "turn_summaries": turn_summaries}
 
     def _route_after_llm(self, state: _GraphState) -> str:
         return "tool" if state.get("pending_tool") else END
@@ -358,11 +380,15 @@ class LangGraphAgent(Agent):
                     {"role": "user", "content": question},
                 ]
             )
+            # turn_summaries — тоже переносим между ходами треда (см. _GraphState),
+            # иначе гардрейлы снова видели бы только текущий ход при продолжении.
+            prior_turn_summaries = (snapshot.values.get("turn_summaries") if snapshot.values else None) or []
             graph_input = {
                 "history": history,
                 "rounds": 0,
                 "question": question,
                 "tool_calls": [],
+                "turn_summaries": prior_turn_summaries,
             }
 
         result = await self._graph.ainvoke(graph_input, config=config)

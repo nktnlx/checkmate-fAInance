@@ -27,6 +27,7 @@ from core.llm import LLM, StructuredOutputError  # noqa: E402
 from core.prompts import PromptReader  # noqa: E402
 from core.schemas import Category, Status, Transaction  # noqa: E402
 from core.settings import Settings  # noqa: E402
+from agent.guardrails import ALL_GUARDRAILS  # noqa: E402
 
 
 def make_settings(max_tool_calls: int = 5) -> Settings:
@@ -439,3 +440,34 @@ def test_new_thread_id_starts_fresh_conversation():
 
     second_call_contents = [m["content"] for m in llm.calls[1]["messages"]]
     assert not any("Вопрос 1" in c for c in second_call_contents)
+
+
+def test_followup_without_new_tool_call_is_grounded_by_prior_turn_in_same_thread():
+    """Живая находка: второй вопрос того же треда без нового вызова тула,
+    отвеченный по числу из ПРЕДЫДУЩЕГО хода (861,00 — реально пришло из тула в
+    первом ходе), ложно считался G1 незаземлённым — context гардрейлов видел
+    tool_calls только текущего хода. turn_summaries несёт это число через
+    _GraphState.turn_summaries в context['history'] следующего хода (см.
+    _finalize/ask()), используем здесь РЕАЛЬНЫЕ ALL_GUARDRAILS, а не фейки,
+    чтобы проверить саму G1-проверку, а не только сантехнику треда."""
+    rows = [make_transaction(amount=-861.0)]
+    tools = FakeTools(rows)
+    llm = FakeLLM(
+        [
+            _Decision(decision=_ToolDecision(type="tool", tool="get_summary", filter={}, query={})),
+            _Decision(decision=_AnswerDecision(type="answer", answer="Вы потратили 861,00.")),
+            _Decision(
+                decision=_AnswerDecision(type="answer", answer="Да, верно, именно 861,00, как я и говорил.")
+            ),
+        ]
+    )
+    agent = make_agent(tools, llm, guardrails=ALL_GUARDRAILS)
+
+    result1 = asyncio.run(agent.ask("Сколько я потратил?"))
+    assert result1.status == "done"
+    assert result1.answer == "Вы потратили 861,00."
+
+    result2 = asyncio.run(agent.ask("Точно именно столько?", thread_id=result1.thread_id))
+
+    assert result2.status == "done"
+    assert result2.answer == "Да, верно, именно 861,00, как я и говорил."
