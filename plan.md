@@ -147,10 +147,10 @@ base_branch: wave/agent-rewrite
 integration_branch: wave/integration
 integration_head: 8532565725c55edd5286e65794de70f8012eba0e
 W1: done
-W2: pending
+W2: running
 W3: pending
 P1a: done
-P2a: pending
-P3a: pending
+P2a: running
+P3a: running
 P4a: pending
 ```
