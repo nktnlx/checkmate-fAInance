@@ -145,11 +145,11 @@ Executed by `/wave-planning:wave-execute`. See that skill for the worktree, disp
 ```yaml status
 base_branch: wave/agent-rewrite
 integration_branch: wave/integration
-integration_head: cf1224b923bed1f86e968994a3e2d1b8b56fcda9
-W1: running
+integration_head: 8532565725c55edd5286e65794de70f8012eba0e
+W1: done
 W2: pending
 W3: pending
-P1a: running
+P1a: done
 P2a: pending
 P3a: pending
 P4a: pending
