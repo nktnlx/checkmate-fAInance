@@ -35,7 +35,7 @@ function promisifyTransaction(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-function matchesFilter(transaction: Transaction, filter: TransactionFilter): boolean {
+export function matchesFilter(transaction: Transaction, filter: TransactionFilter): boolean {
   if (filter.label && !transaction.labels.includes(filter.label)) return false;
   if (filter.category && transaction.category !== filter.category) return false;
   // statuses (multi-value) перекрывает одиночный status, если задан — по
@@ -54,7 +54,7 @@ function matchesFilter(transaction: Transaction, filter: TransactionFilter): boo
   return true;
 }
 
-function sortAndLimit(rows: Transaction[], filter: TransactionFilter): Transaction[] {
+export function sortAndLimit(rows: Transaction[], filter: TransactionFilter): Transaction[] {
   let result = rows;
   if (filter.order_by) {
     const key = filter.order_by;
