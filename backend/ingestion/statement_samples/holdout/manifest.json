@@ -1,0 +1,123 @@
+{
+  "files": [
+    {
+      "input": "holdout/inputs/tbank-csv-04.csv",
+      "expected": "holdout/expected/tbank-csv-04.json",
+      "profile": "tbank-csv",
+      "scenario": "holdout",
+      "input_rows": 27
+    },
+    {
+      "input": "holdout/inputs/tbank-csv-05.csv",
+      "expected": "holdout/expected/tbank-csv-05.json",
+      "profile": "tbank-csv",
+      "scenario": "holdout",
+      "input_rows": 33
+    },
+    {
+      "input": "holdout/inputs/tbank-csv-06.csv",
+      "expected": "holdout/expected/tbank-csv-06.json",
+      "profile": "tbank-csv",
+      "scenario": "holdout",
+      "input_rows": 40
+    },
+    {
+      "input": "holdout/inputs/tbank-csv-07.csv",
+      "expected": "holdout/expected/tbank-csv-07.json",
+      "profile": "tbank-csv",
+      "scenario": "holdout",
+      "input_rows": 53
+    },
+    {
+      "input": "holdout/inputs/tbank-csv-08.csv",
+      "expected": "holdout/expected/tbank-csv-08.json",
+      "profile": "tbank-csv",
+      "scenario": "holdout",
+      "input_rows": 66
+    },
+    {
+      "input": "holdout/inputs/tbank-csv-09.csv",
+      "expected": "holdout/expected/tbank-csv-09.json",
+      "profile": "tbank-csv",
+      "scenario": "holdout",
+      "input_rows": 19
+    },
+    {
+      "input": "holdout/inputs/tbank-csv-10.csv",
+      "expected": "holdout/expected/tbank-csv-10.json",
+      "profile": "tbank-csv",
+      "scenario": "holdout",
+      "input_rows": 12
+    },
+    {
+      "input": "holdout/inputs/us-pdf-01.pdf",
+      "expected": "holdout/expected/us-pdf-01.json",
+      "profile": "us-pdf",
+      "scenario": "holdout",
+      "input_rows": 9
+    },
+    {
+      "input": "holdout/inputs/us-pdf-02.pdf",
+      "expected": "holdout/expected/us-pdf-02.json",
+      "profile": "us-pdf",
+      "scenario": "holdout",
+      "input_rows": 16
+    },
+    {
+      "input": "holdout/inputs/us-csv-03.csv",
+      "expected": "holdout/expected/us-csv-03.json",
+      "profile": "us-csv",
+      "scenario": "holdout",
+      "input_rows": 21
+    },
+    {
+      "input": "holdout/inputs/us-csv-04.csv",
+      "expected": "holdout/expected/us-csv-04.json",
+      "profile": "us-csv",
+      "scenario": "holdout",
+      "input_rows": 27
+    },
+    {
+      "input": "holdout/inputs/us-csv-05.csv",
+      "expected": "holdout/expected/us-csv-05.json",
+      "profile": "us-csv",
+      "scenario": "holdout",
+      "input_rows": 33
+    },
+    {
+      "input": "holdout/inputs/us-csv-06.csv",
+      "expected": "holdout/expected/us-csv-06.json",
+      "profile": "us-csv",
+      "scenario": "holdout",
+      "input_rows": 40
+    },
+    {
+      "input": "holdout/inputs/us-csv-07.csv",
+      "expected": "holdout/expected/us-csv-07.json",
+      "profile": "us-csv",
+      "scenario": "holdout",
+      "input_rows": 53
+    },
+    {
+      "input": "holdout/inputs/us-csv-08.csv",
+      "expected": "holdout/expected/us-csv-08.json",
+      "profile": "us-csv",
+      "scenario": "holdout",
+      "input_rows": 66
+    },
+    {
+      "input": "holdout/inputs/us-csv-09.csv",
+      "expected": "holdout/expected/us-csv-09.json",
+      "profile": "us-csv",
+      "scenario": "holdout",
+      "input_rows": 19
+    },
+    {
+      "input": "holdout/inputs/us-csv-10.csv",
+      "expected": "holdout/expected/us-csv-10.json",
+      "profile": "us-csv",
+      "scenario": "holdout",
+      "input_rows": 12
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "currency": "USD",
+  "opening": "12400.00",
+  "closing_reported": "13685.23",
+  "income": "2337.11",
+  "expense": "1051.88",
+  "period": [
+    "2026-01-01",
+    "2026-01-05"
+  ],
+  "operations": [
+    {
+      "date": "2026-01-01",
+      "description": "PG&E ELECTRIC",
+      "account_amount": "-79.27",
+      "balance_after": "12320.73",
+      "category_expected": "utilities"
+    },
+    {
+      "date": "2026-01-01",
+      "description": "WEB XFER TO SAVINGS 0137",
+      "account_amount": "-174.65",
+      "balance_after": "12146.08",
+      "category_expected": "transfers"
+    },
+    {
+      "date": "2026-01-02",
+      "description": "JERSEY MIKE'S SUBS #0701",
+      "account_amount": "-27.85",
+      "balance_after": "12118.23",
+      "category_expected": "dining"
+    },
+    {
+      "date": "2026-01-02",
+      "description": "UNITED AIRLINES TICKET 601308",
+      "account_amount": "-171.42",
+      "balance_after": "11946.81",
+      "category_expected": "travel"
+    },
+    {
+      "date": "2026-01-03",
+      "description": "DIRECT DEP NIMBUS PAYROLL",
+      "account_amount": "1798.09",
+      "balance_after": "13744.90",
+      "category_expected": "salary"
+    },
+    {
+      "date": "2026-01-03",
+      "description": "CARD PURCHASE POS 00421",
+      "account_amount": "-37.36",
+      "balance_after": "13707.54",
+      "category_expected": "other"
+    },
+    {
+      "date": "2026-01-04",
+      "description": "SAM'S CLUB #8630",
+      "account_amount": "-306.13",
+      "balance_after": "13401.41",
+      "category_expected": "general_retail"
+    },
+    {
+      "date": "2026-01-04",
+      "description": "DOWNTOWN DENTAL CLINIC 1144",
+      "account_amount": "-255.20",
+      "balance_after": "13146.21",
+      "category_expected": "health"
+    },
+    {
+      "date": "2026-01-05",
+      "description": "ATM CASH DEPOSIT WILLOW 02318",
+      "account_amount": "539.02",
+      "balance_after": "13685.23",
+      "category_expected": "cash"
+    }
+  ],
+  "pages": 1
+}

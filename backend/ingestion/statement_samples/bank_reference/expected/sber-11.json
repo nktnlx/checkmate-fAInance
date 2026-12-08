@@ -1,0 +1,75 @@
+{
+  "pages": 2,
+  "currency": "RUB",
+  "opening": "79880.31",
+  "income": "142441.40",
+  "expenses": "12759.62",
+  "closing": "209562.09",
+  "operations": [
+    {
+      "operation_date": "2025-12-11",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-12-08",
+      "description": "METRO KAZAN TERMINAL 016 RUS. Операция по карте ****0000",
+      "account_amount": "-46.34"
+    },
+    {
+      "operation_date": "2025-12-03",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по карте ****0000",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-11-24",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных. Операция по карте ****0000",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2025-11-21",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS. Операция по карте ****0000",
+      "account_amount": "-734.44"
+    },
+    {
+      "operation_date": "2025-11-21",
+      "description": "METRO KAZAN TERMINAL 016 RUS. Операция по карте ****0000",
+      "account_amount": "-44.91"
+    },
+    {
+      "operation_date": "2025-11-20",
+      "description": "CHIZHIK 051 ROSTOV RUS. Операция по карте ****0000",
+      "account_amount": "-1351.03"
+    },
+    {
+      "operation_date": "2025-11-17",
+      "description": "Перевод через СБП по номеру телефона. Операция по карте ****0000",
+      "account_amount": "-4102"
+    },
+    {
+      "operation_date": "2025-11-13",
+      "description": "YANDEX*GO TAXI KAZAN RUS. Операция по карте ****0000",
+      "account_amount": "-588.66"
+    },
+    {
+      "operation_date": "2025-11-11",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-11-06",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-1128.83"
+    },
+    {
+      "operation_date": "2025-11-05",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS. Операция по карте ****0000",
+      "account_amount": "-865.41"
+    },
+    {
+      "operation_date": "2025-11-03",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по карте ****0000",
+      "account_amount": "71220.70"
+    }
+  ]
+}

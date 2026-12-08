@@ -1,0 +1,146 @@
+{
+  "currency": "USD",
+  "opening": "15256.00",
+  "closing_reported": "14421.04",
+  "income": "2121.49",
+  "expense": "2956.45",
+  "period": [
+    "2026-09-01",
+    "2026-09-10"
+  ],
+  "operations": [
+    {
+      "date": "2026-09-01",
+      "description": "ATM CASH DEPOSIT WILLOW 02318",
+      "account_amount": "347.91",
+      "balance_after": "15603.91",
+      "category_expected": "cash"
+    },
+    {
+      "date": "2026-09-01",
+      "description": "UNIQLO USA 01831",
+      "account_amount": "-22.45",
+      "balance_after": "15581.46",
+      "category_expected": "clothing"
+    },
+    {
+      "date": "2026-09-02",
+      "description": "HAMPTON INN AND SUITES 0463",
+      "account_amount": "-71.25",
+      "balance_after": "15510.21",
+      "category_expected": "travel"
+    },
+    {
+      "date": "2026-09-02",
+      "description": "PAYROLL BRIGHTWORKS LLC",
+      "account_amount": "1419.86",
+      "balance_after": "16930.07",
+      "category_expected": "salary"
+    },
+    {
+      "date": "2026-09-03",
+      "description": "ACH CREDIT",
+      "account_amount": "99.40",
+      "balance_after": "17029.47",
+      "category_expected": "other"
+    },
+    {
+      "date": "2026-09-03",
+      "description": "AMZN MKTP US REFUND 0284",
+      "account_amount": "20.84",
+      "balance_after": "17050.31",
+      "category_expected": "marketplaces"
+    },
+    {
+      "date": "2026-09-04",
+      "description": "CINEMARK THEATRES 0642",
+      "account_amount": "-143.17",
+      "balance_after": "16907.14",
+      "category_expected": "entertainment"
+    },
+    {
+      "date": "2026-09-04",
+      "description": "ATM FEE MAIN ST 04483",
+      "account_amount": "-1.41",
+      "balance_after": "16905.73",
+      "category_expected": "financial_services"
+    },
+    {
+      "date": "2026-09-05",
+      "description": "CRATE AND BARREL 017",
+      "account_amount": "-34.37",
+      "balance_after": "16871.36",
+      "category_expected": "home_goods"
+    },
+    {
+      "date": "2026-09-05",
+      "description": "ACH RENT OAK VIEW APARTMENTS",
+      "account_amount": "-1505.01",
+      "balance_after": "15366.35",
+      "category_expected": "housing"
+    },
+    {
+      "date": "2026-09-06",
+      "description": "DIRECT DEP GOVERNMENT BENEFIT",
+      "account_amount": "233.48",
+      "balance_after": "15599.83",
+      "category_expected": "other_income"
+    },
+    {
+      "date": "2026-09-06",
+      "description": "PUBLIX SUPERMARKET 0821",
+      "account_amount": "-283.99",
+      "balance_after": "15315.84",
+      "category_expected": "groceries"
+    },
+    {
+      "date": "2026-09-07",
+      "description": "WAL MART SUPERCENTER 01921",
+      "account_amount": "-200.60",
+      "balance_after": "15115.24",
+      "category_expected": "general_retail"
+    },
+    {
+      "date": "2026-09-07",
+      "description": "NOTION LABS SUBSCRIPTION",
+      "account_amount": "-80.69",
+      "balance_after": "15034.55",
+      "category_expected": "online_services"
+    },
+    {
+      "date": "2026-09-08",
+      "description": "CITY PARKING ZONE 501",
+      "account_amount": "-277.41",
+      "balance_after": "14757.14",
+      "category_expected": "transport"
+    },
+    {
+      "date": "2026-09-08",
+      "description": "MICRO CENTER 1172",
+      "account_amount": "-16.80",
+      "balance_after": "14740.34",
+      "category_expected": "electronics"
+    },
+    {
+      "date": "2026-09-09",
+      "description": "PG&E ELECTRIC",
+      "account_amount": "-107.46",
+      "balance_after": "14632.88",
+      "category_expected": "utilities"
+    },
+    {
+      "date": "2026-09-09",
+      "description": "WEB XFER TO SAVINGS 0137",
+      "account_amount": "-168.37",
+      "balance_after": "14464.51",
+      "category_expected": "transfers"
+    },
+    {
+      "date": "2026-09-10",
+      "description": "JERSEY MIKE'S SUBS #0701",
+      "account_amount": "-43.47",
+      "balance_after": "14421.04",
+      "category_expected": "dining"
+    }
+  ]
+}

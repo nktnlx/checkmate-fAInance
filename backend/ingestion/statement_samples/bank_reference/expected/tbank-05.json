@@ -1,0 +1,155 @@
+{
+  "pages": 2,
+  "currency": "RUB",
+  "opening": "66842.31",
+  "income": "228542.09",
+  "expenses": "26233.70",
+  "closing": "269150.70",
+  "operations": [
+    {
+      "operation_date": "2026-04-26",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2026-04-28",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS",
+      "account_amount": "-791.49"
+    },
+    {
+      "operation_date": "2026-05-01",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-396.9"
+    },
+    {
+      "operation_date": "2026-05-02",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS",
+      "account_amount": "-796.63"
+    },
+    {
+      "operation_date": "2026-05-04",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-05-05",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS",
+      "account_amount": "-824.69"
+    },
+    {
+      "operation_date": "2026-05-10",
+      "description": "METRO KAZAN TERMINAL 016 RUS",
+      "account_amount": "-45.9"
+    },
+    {
+      "operation_date": "2026-05-10",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-1795"
+    },
+    {
+      "operation_date": "2026-05-12",
+      "description": "CHIZHIK 051 ROSTOV RUS",
+      "account_amount": "-2438.52"
+    },
+    {
+      "operation_date": "2026-05-17",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2026-05-26",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2026-05-28",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-694.37"
+    },
+    {
+      "operation_date": "2026-05-29",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "-2120.32"
+    },
+    {
+      "operation_date": "2026-06-03",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-06-04",
+      "description": "CHIZHIK 051 ROSTOV RUS",
+      "account_amount": "-1918.59"
+    },
+    {
+      "operation_date": "2026-06-06",
+      "description": "Пополнение. Система быстрых платежей",
+      "account_amount": "13500.00"
+    },
+    {
+      "operation_date": "2026-06-08",
+      "description": "METRO KAZAN TERMINAL 016 RUS",
+      "account_amount": "-46.44"
+    },
+    {
+      "operation_date": "2026-06-09",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-1553"
+    },
+    {
+      "operation_date": "2026-06-14",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS",
+      "account_amount": "-330.59"
+    },
+    {
+      "operation_date": "2026-06-15",
+      "description": "CAFE TERMINAL 21. Оплата торгового терминала",
+      "account_amount": "-1726.42"
+    },
+    {
+      "operation_date": "2026-06-17",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS",
+      "account_amount": "-829.53"
+    },
+    {
+      "operation_date": "2026-06-26",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2026-06-29",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS",
+      "account_amount": "-778.84"
+    },
+    {
+      "operation_date": "2026-07-02",
+      "description": "METRO KAZAN TERMINAL 016 RUS",
+      "account_amount": "-47.79"
+    },
+    {
+      "operation_date": "2026-07-05",
+      "description": "Возврат товара. OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "1379.99"
+    },
+    {
+      "operation_date": "2026-07-04",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-07-04",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS",
+      "account_amount": "-290.42"
+    },
+    {
+      "operation_date": "2026-07-06",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-640.26"
+    },
+    {
+      "operation_date": "2026-07-10",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-3821"
+    }
+  ]
+}

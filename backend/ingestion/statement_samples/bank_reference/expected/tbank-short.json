@@ -1,0 +1,65 @@
+{
+  "pages": 1,
+  "currency": "RUB",
+  "opening": "18690.52",
+  "income": "142441.40",
+  "expenses": "14870.88",
+  "closing": "146261.04",
+  "operations": [
+    {
+      "operation_date": "2026-09-04",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2026-09-07",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "-3438.41"
+    },
+    {
+      "operation_date": "2026-09-07",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-447.96"
+    },
+    {
+      "operation_date": "2026-09-07",
+      "description": "APTEKA 12 ZELENODOLSK RUS",
+      "account_amount": "-628.98"
+    },
+    {
+      "operation_date": "2026-09-11",
+      "description": "IP MELNIKOV*COFFEE BAR KAZAN RUS",
+      "account_amount": "-813.09"
+    },
+    {
+      "operation_date": "2026-09-12",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-09-14",
+      "description": "PEREKRESTOK 042 KAZAN RUS",
+      "account_amount": "-2786.69"
+    },
+    {
+      "operation_date": "2026-09-18",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-2549"
+    },
+    {
+      "operation_date": "2026-09-22",
+      "description": "DOM.RU LICHNIY KABINET RUS",
+      "account_amount": "-757.75"
+    },
+    {
+      "operation_date": "2026-09-25",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2026-10-04",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    }
+  ]
+}

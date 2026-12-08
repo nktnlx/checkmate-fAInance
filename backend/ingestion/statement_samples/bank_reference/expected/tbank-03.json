@@ -1,0 +1,90 @@
+{
+  "pages": 2,
+  "currency": "RUB",
+  "opening": "62496.31",
+  "income": "155941.40",
+  "expenses": "12594.00",
+  "closing": "205843.71",
+  "operations": [
+    {
+      "operation_date": "2026-06-23",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2026-06-30",
+      "description": "TRANSPORT*METRO NIZHNIY NOVGOROD RUS",
+      "account_amount": "-47.02"
+    },
+    {
+      "operation_date": "2026-07-01",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-07-01",
+      "description": "IP MELNIKOV*COFFEE BAR KAZAN RUS",
+      "account_amount": "-388.84"
+    },
+    {
+      "operation_date": "2026-07-03",
+      "description": "CHIZHIK 051 ROSTOV RUS",
+      "account_amount": "-946.09"
+    },
+    {
+      "operation_date": "2026-07-05",
+      "description": "DOM.RU LICHNIY KABINET RUS",
+      "account_amount": "-723.05"
+    },
+    {
+      "operation_date": "2026-07-05",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "-733.98"
+    },
+    {
+      "operation_date": "2026-07-07",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-2062"
+    },
+    {
+      "operation_date": "2026-07-07",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS",
+      "account_amount": "-463.55"
+    },
+    {
+      "operation_date": "2026-07-14",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2026-07-23",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2026-07-31",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-08-04",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS",
+      "account_amount": "-428.52"
+    },
+    {
+      "operation_date": "2026-08-03",
+      "description": "Пополнение. Система быстрых платежей",
+      "account_amount": "13500.00"
+    },
+    {
+      "operation_date": "2026-08-06",
+      "description": "DOM.RU LICHNIY KABINET RUS",
+      "account_amount": "-733.95"
+    },
+    {
+      "operation_date": "2026-08-06",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-2169"
+    }
+  ]
+}

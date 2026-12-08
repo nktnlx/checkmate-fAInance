@@ -50,15 +50,17 @@ def normalized(text: str) -> str:
     return " ".join(text.casefold().replace("ё", "е").split())
 
 
-def money(text: str, separator: str) -> Decimal:
+def money(text: str, separator: str, *, unsigned_debit: bool = False) -> Decimal:
     clean = re.sub(r"\s+", "", text.strip().replace("−", "-"))
-    clean = re.sub(r"(?:[A-Z]{3}|₽|\$|€|£)$", "", clean)
+    currency = r"(?:[A-Z]{3}|₽|\$|€|£)"
+    clean = re.sub(rf"^{currency}|{currency}$", "", clean)
     if clean.startswith("(") and clean.endswith(")"):
         clean = "-" + clean[1:-1]
     integer = r"(?:\d+|\d{1,3}(?:\.\d{3})+)" if separator == "," else r"(?:\d+|\d{1,3}(?:,\d{3})+)"
     if not re.fullmatch(rf"[+-]?{integer}(?:{re.escape(separator)}\d{{1,2}})?", clean):
         raise StatementError("В выписке есть сумма в неподдерживаемом формате.")
-    return Decimal(clean.replace(".", "").replace(",", ".") if separator == "," else clean.replace(",", ""))
+    value = Decimal(clean.replace(".", "").replace(",", ".") if separator == "," else clean.replace(",", ""))
+    return -abs(value) if unsigned_debit and not clean.startswith("+") else value
 
 
 def timestamp(text: str, *, american: bool = False) -> datetime:
@@ -165,13 +167,18 @@ US = PdfLayout("us-pdf", 612, "credits", (350, 430), (121, 351), (351, 416), (49
 
 def pdf_layout(text: str) -> PdfLayout:
     first = normalized(text)
-    if "код авторизации" in first and "остаток" in first:
+    sber_titles = ("выписка по счету дебетовой карты", "выписка по платежному счету")
+    if (any(title in first for title in sber_titles)
+            and all(field in first for field in ("код авторизации", "категория", "остаток"))):
         return SBER
-    if "дата обработки" in first and "выписка по договору" in first:
+    if ("выписка по договору" in first
+            and {"дата", "обработки", "описание"}.issubset(first.split())):
         return TBANK
     if "checking account statement" in first and "credits debits balance" in first:
         return US
-    raise StatementError("Формат PDF-выписки не поддерживается. Нужен PDF с текстовым слоем.")
+    if not first:
+        raise StatementError("Формат PDF-выписки не поддерживается. Нужен PDF с текстовым слоем.")
+    raise StatementError("Формат PDF-выписки не поддерживается.")
 
 
 def column(words: list[dict], bounds: tuple[int, int], top: float, bottom: float) -> str:
@@ -186,21 +193,35 @@ def pdf_page_rows(page, layout: PdfLayout) -> list[Row]:
     words = [{**word, "x0": word["x0"] * scale} for word in page.extract_words(x_tolerance=1.5, y_tolerance=2.5)]
     headers = [word["top"] for word in words if layout.header_x[0] <= word["x0"] < layout.header_x[1]
                and normalized(word["text"]) == layout.header]
-    if not headers:
+    if not headers and layout is not TBANK:
         return []
 
+    first_header = min(headers, default=page.height)
+    date_right = {SBER: 146, TBANK: 122, US: 117}[layout]
     anchors = []
     for word in words:
         y = word["top"]
-        if y <= min(headers) + 8 or not (35 <= word["x0"] < 70 and DATE.fullmatch(word["text"])):
+        if not (35 <= word["x0"] < 70 and DATE.fullmatch(word["text"])):
             continue
-        displayed = column(words, (35, 122 if layout is TBANK else 146 if layout is SBER else 117), y - 3, y + 4)
+        if y <= first_header + 8:
+            # T-Bank can continue the previous card's rows with no heading on this part of the page.
+            if layout is not TBANK:
+                continue
+            posting = column(words, (127, 210), y - 3, y + 6)
+            operation_amount = column(words, (388, 477), y - 3, y + 6)
+            account_amount = column(words, layout.amount_x, y - 3, y + 6)
+            if not (DATE.fullmatch(posting) and MONEY.search(operation_amount) and MONEY.search(account_amount)):
+                continue
+        displayed = column(words, (35, date_right), y - 3, y + 4)
         if layout is not SBER or TIME.fullmatch(displayed.split()[-1]):
             anchors.append((y, displayed))
 
     rows = []
+    section_titles = [word["top"] for word in words if 45 <= word["x0"] < 75
+                      and normalized(word["text"]) == "операции"] if layout is TBANK else []
     for index, (y, displayed) in enumerate(anchors):
         end = anchors[index + 1][0] - 4 if index + 1 < len(anchors) else page.height - 54
+        end = min((top - 3 for top in section_titles if y + 8 < top < end), default=end)
         top, bottom = y - 3, y + 6
         description_top = y + 6 if layout is SBER else top
         hint = ""
@@ -223,9 +244,7 @@ def pdf_page_rows(page, layout: PdfLayout) -> list[Row]:
                 raise StatementError("В строке PDF ожидается одна сумма прихода или расхода.")
             value = abs(money(raw_amount or debit, ".")) * (-1 if debit else 1)
         else:
-            value = money(raw_amount, layout.separator)
-            if not raw_amount.lstrip().startswith("+"):
-                value = -abs(value)
+            value = money(raw_amount, layout.separator, unsigned_debit=True)
         identity = (layout.name, displayed, posting, hint, description, raw_amount,
                     str(value), foreign_amount, raw_balance)
         rows.append(Row(timestamp(displayed, american=layout is US), description, value, layout.currency,
@@ -280,9 +299,10 @@ def check_balances(rows: list[Row], totals: dict[str, Decimal]) -> None:
     income = sum((row.amount for row in completed if row.amount > ZERO), ZERO)
     expenses = sum((-row.amount for row in completed if row.amount < ZERO), ZERO)
     if (("income" in totals and totals["income"] != income)
-            or ("expenses" in totals and abs(totals["expenses"]) != expenses)
-            or ("opening" in totals and "closing" in totals and totals["opening"] + income - expenses != totals["closing"])):
+            or ("expenses" in totals and abs(totals["expenses"]) != expenses)):
         raise StatementError("Итоги выписки расходятся с суммами операций.")
+    if "opening" in totals and "closing" in totals and totals["opening"] + income - expenses != totals["closing"]:
+        raise StatementError("Итоги выписки расходятся: конечный остаток не совпадает с расчётом по операциям.")
 
     with_balance = [row for row in completed if row.balance is not None]
     if not with_balance:

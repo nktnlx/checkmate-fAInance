@@ -1,0 +1,115 @@
+{
+  "pages": 2,
+  "currency": "RUB",
+  "opening": "28410.63",
+  "income": "155941.40",
+  "expenses": "17472.25",
+  "closing": "166879.78",
+  "operations": [
+    {
+      "operation_date": "2026-07-15",
+      "description": "YANDEX*GO TAXI KAZAN RUS. Операция по карте ****0000",
+      "account_amount": "-591.41"
+    },
+    {
+      "operation_date": "2026-07-14",
+      "description": "CAFE TERMINAL 21. Оплата торгового терминала. Операция по карте ****0000",
+      "account_amount": "-1726.42"
+    },
+    {
+      "operation_date": "2026-07-13",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-837.38"
+    },
+    {
+      "operation_date": "2026-07-08",
+      "description": "Перевод через СБП по номеру телефона. Операция по карте ****0000",
+      "account_amount": "-1453"
+    },
+    {
+      "operation_date": "2026-07-06",
+      "description": "APTEKA 12 ZELENODOLSK RUS. Операция по карте ****0000",
+      "account_amount": "-173.88"
+    },
+    {
+      "operation_date": "2026-07-05",
+      "description": "Пополнение. Система быстрых платежей. Операция по карте ****0000",
+      "account_amount": "13500.00"
+    },
+    {
+      "operation_date": "2026-07-03",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-2034.41"
+    },
+    {
+      "operation_date": "2026-07-02",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-06-28",
+      "description": "PEREKRESTOK 042 KAZAN RUS. Операция по карте ****0000",
+      "account_amount": "-505.47"
+    },
+    {
+      "operation_date": "2026-06-26",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS. Операция по карте ****0000",
+      "account_amount": "-562.68"
+    },
+    {
+      "operation_date": "2026-06-24",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по карте ****0000",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2026-06-15",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных. Операция по карте ****0000",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2026-06-07",
+      "description": "YANDEX*GO TAXI KAZAN RUS. Операция по карте ****0000",
+      "account_amount": "-533.9"
+    },
+    {
+      "operation_date": "2026-06-07",
+      "description": "TRANSPORT*METRO NIZHNIY NOVGOROD RUS. Операция по карте ****0000",
+      "account_amount": "-44.6"
+    },
+    {
+      "operation_date": "2026-06-08",
+      "description": "Перевод через СБП по номеру телефона. Операция по карте ****0000",
+      "account_amount": "-1340"
+    },
+    {
+      "operation_date": "2026-06-02",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-06-01",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-2059.58"
+    },
+    {
+      "operation_date": "2026-05-30",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-708.51"
+    },
+    {
+      "operation_date": "2026-05-29",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS. Операция по карте ****0000",
+      "account_amount": "-244.47"
+    },
+    {
+      "operation_date": "2026-05-28",
+      "description": "PEREKRESTOK 042 KAZAN RUS. Операция по карте ****0000",
+      "account_amount": "-758.54"
+    },
+    {
+      "operation_date": "2026-05-25",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по карте ****0000",
+      "account_amount": "71220.70"
+    }
+  ]
+}

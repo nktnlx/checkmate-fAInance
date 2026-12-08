@@ -1,0 +1,396 @@
+{
+  "files": [
+    {
+      "input": "bank_reference/inputs/sber-short.pdf",
+      "expected": "bank_reference/expected/sber-short.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 1,
+      "unique_rows": 11,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-multipage.pdf",
+      "expected": "bank_reference/expected/sber-multipage.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 3,
+      "unique_rows": 37,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-03.pdf",
+      "expected": "bank_reference/expected/sber-03.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 16,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-04.pdf",
+      "expected": "bank_reference/expected/sber-04.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 21,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-05.pdf",
+      "expected": "bank_reference/expected/sber-05.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 29,
+      "headerless_continuation": false,
+      "payment_account": true
+    },
+    {
+      "input": "bank_reference/inputs/sber-06.pdf",
+      "expected": "bank_reference/expected/sber-06.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 3,
+      "unique_rows": 45,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-07.pdf",
+      "expected": "bank_reference/expected/sber-07.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 4,
+      "unique_rows": 53,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-08.pdf",
+      "expected": "bank_reference/expected/sber-08.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 1,
+      "unique_rows": 9,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-09.pdf",
+      "expected": "bank_reference/expected/sber-09.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 4,
+      "unique_rows": 64,
+      "headerless_continuation": false,
+      "payment_account": true
+    },
+    {
+      "input": "bank_reference/inputs/sber-10.pdf",
+      "expected": "bank_reference/expected/sber-10.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 24,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-11.pdf",
+      "expected": "bank_reference/expected/sber-11.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 13,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-12.pdf",
+      "expected": "bank_reference/expected/sber-12.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 31,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-13.pdf",
+      "expected": "bank_reference/expected/sber-13.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 3,
+      "unique_rows": 42,
+      "headerless_continuation": false,
+      "payment_account": true
+    },
+    {
+      "input": "bank_reference/inputs/sber-14.pdf",
+      "expected": "bank_reference/expected/sber-14.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 17,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-15.pdf",
+      "expected": "bank_reference/expected/sber-15.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 4,
+      "unique_rows": 55,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-16.pdf",
+      "expected": "bank_reference/expected/sber-16.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 28,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-17.pdf",
+      "expected": "bank_reference/expected/sber-17.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 3,
+      "unique_rows": 46,
+      "headerless_continuation": false,
+      "payment_account": true
+    },
+    {
+      "input": "bank_reference/inputs/sber-18.pdf",
+      "expected": "bank_reference/expected/sber-18.json",
+      "profile": "sber-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 20,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/sber-closing-mismatch.pdf",
+      "expected": "bank_reference/expected/sber-closing-mismatch.json",
+      "profile": "sber-pdf",
+      "scenario": "closing_mismatch",
+      "pages": 2,
+      "unique_rows": 21
+    },
+    {
+      "input": "bank_reference/inputs/tbank-short.pdf",
+      "expected": "bank_reference/expected/tbank-short.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 1,
+      "unique_rows": 11,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-multipage.pdf",
+      "expected": "bank_reference/expected/tbank-multipage.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 31,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-03.pdf",
+      "expected": "bank_reference/expected/tbank-03.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 16,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-04.pdf",
+      "expected": "bank_reference/expected/tbank-04.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 21,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-05.pdf",
+      "expected": "bank_reference/expected/tbank-05.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 29,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-06.pdf",
+      "expected": "bank_reference/expected/tbank-06.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 3,
+      "unique_rows": 45,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-07.pdf",
+      "expected": "bank_reference/expected/tbank-07.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 3,
+      "unique_rows": 53,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-08.pdf",
+      "expected": "bank_reference/expected/tbank-08.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 1,
+      "unique_rows": 9,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-09.pdf",
+      "expected": "bank_reference/expected/tbank-09.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 4,
+      "unique_rows": 64,
+      "headerless_continuation": true,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-10.pdf",
+      "expected": "bank_reference/expected/tbank-10.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 24,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-11.pdf",
+      "expected": "bank_reference/expected/tbank-11.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 13,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-12.pdf",
+      "expected": "bank_reference/expected/tbank-12.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 31,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-13.pdf",
+      "expected": "bank_reference/expected/tbank-13.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 3,
+      "unique_rows": 42,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-14.pdf",
+      "expected": "bank_reference/expected/tbank-14.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 17,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-15.pdf",
+      "expected": "bank_reference/expected/tbank-15.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 3,
+      "unique_rows": 55,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-16.pdf",
+      "expected": "bank_reference/expected/tbank-16.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 28,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-17.pdf",
+      "expected": "bank_reference/expected/tbank-17.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 3,
+      "unique_rows": 46,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-18.pdf",
+      "expected": "bank_reference/expected/tbank-18.json",
+      "profile": "tbank-pdf",
+      "scenario": "reference_layout",
+      "pages": 2,
+      "unique_rows": 20,
+      "headerless_continuation": false,
+      "payment_account": false
+    },
+    {
+      "input": "bank_reference/inputs/tbank-closing-mismatch.pdf",
+      "expected": "bank_reference/expected/tbank-closing-mismatch.json",
+      "profile": "tbank-pdf",
+      "scenario": "closing_mismatch",
+      "pages": 2,
+      "unique_rows": 21
+    },
+    {
+      "input": "bank_reference/inputs/sber-running-balance-mismatch.pdf",
+      "expected": "bank_reference/expected/sber-running-balance-mismatch.json",
+      "profile": "sber-pdf",
+      "scenario": "running_balance_mismatch",
+      "pages": 2,
+      "unique_rows": 21
+    },
+    {
+      "input": "bank_reference/inputs/sber-no-text-layer.pdf",
+      "expected": "bank_reference/expected/sber-no-text-layer.json",
+      "profile": "sber-pdf",
+      "scenario": "no_text_layer",
+      "pages": 1,
+      "unique_rows": 0
+    }
+  ]
+}

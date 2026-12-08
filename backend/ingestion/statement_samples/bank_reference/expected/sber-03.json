@@ -1,0 +1,90 @@
+{
+  "pages": 2,
+  "currency": "RUB",
+  "opening": "62496.31",
+  "income": "155941.40",
+  "expenses": "17024.35",
+  "closing": "201413.36",
+  "operations": [
+    {
+      "operation_date": "2026-08-06",
+      "description": "DOM.RU LICHNIY KABINET RUS. Операция по карте ****0000",
+      "account_amount": "-697.77"
+    },
+    {
+      "operation_date": "2026-08-03",
+      "description": "Пополнение. Система быстрых платежей. Операция по карте ****0000",
+      "account_amount": "13500.00"
+    },
+    {
+      "operation_date": "2026-07-31",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-07-29",
+      "description": "CHIZHIK 051 ROSTOV RUS. Операция по карте ****0000",
+      "account_amount": "-1137.16"
+    },
+    {
+      "operation_date": "2026-07-27",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS. Операция по карте ****0000",
+      "account_amount": "-302.51"
+    },
+    {
+      "operation_date": "2026-07-23",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по карте ****0000",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2026-07-14",
+      "description": "CHIZHIK 051 ROSTOV RUS. Операция по карте ****0000",
+      "account_amount": "-646.54"
+    },
+    {
+      "operation_date": "2026-07-15",
+      "description": "IP MELNIKOV*COFFEE BAR KAZAN RUS. Операция по карте ****0000",
+      "account_amount": "-231.25"
+    },
+    {
+      "operation_date": "2026-07-14",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных. Операция по карте ****0000",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2026-07-12",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-4736.06"
+    },
+    {
+      "operation_date": "2026-07-07",
+      "description": "Перевод через СБП по номеру телефона. Операция по карте ****0000",
+      "account_amount": "-4405"
+    },
+    {
+      "operation_date": "2026-07-07",
+      "description": "DOM.RU LICHNIY KABINET RUS. Операция по карте ****0000",
+      "account_amount": "-714.4"
+    },
+    {
+      "operation_date": "2026-07-04",
+      "description": "TRANSPORT*METRO NIZHNIY NOVGOROD RUS. Операция по карте ****0000",
+      "account_amount": "-47.6"
+    },
+    {
+      "operation_date": "2026-07-01",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-06-27",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS. Операция по карте ****0000",
+      "account_amount": "-208.06"
+    },
+    {
+      "operation_date": "2026-06-23",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по карте ****0000",
+      "account_amount": "71220.70"
+    }
+  ]
+}

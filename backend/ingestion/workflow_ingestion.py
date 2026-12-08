@@ -16,32 +16,21 @@ from core.llm import LLM, StructuredOutputError
 from core.prompts import PromptReader
 from core.schemas import Category, Label, Status, Transaction
 from core.settings import Settings
+from ingestion.statement_categories import INCOME_CATEGORIES, category_by_rules
 from ingestion.statement_parsing import Row, StatementError, normalized, read_statement
 from orchestrator.interfaces import Ingestion
 
 SYSTEM_PROMPT_PATH = Path(__file__).parent / "prompts" / "system_prompt.md"
 logger = logging.getLogger(__name__)
 
-MCC_CATEGORIES = {
-    **dict.fromkeys(("5411", "5422", "5441", "5451", "5462", "5499"), Category.GROCERIES),
-    **dict.fromkeys(("4111", "4112", "4121", "4131", "4214", "4784", "5541", "5542", "7523"), Category.TRANSPORT),
-    **dict.fromkeys(("5812", "5813", "5814", "5815", "7832", "7922", "7991", "7996"), Category.ENTERTAINMENT),
-    **dict.fromkeys(("4814", "4816", "4899", "4900"), Category.UTILITIES),
-    **dict.fromkeys(("5912", "5975", "5976", "5977", "7997", "8011", "8021", "8041", "8062", "8099"), Category.HEALTH),
-}
-
-CATEGORY_RULES = (
-    (Category.GROCERIES, r"супермаркет|продукт|пят[её]роч|перекр[её]ст|вкусвилл|магнит|grocer|supermarket|perekrestok|pyaterochka|magnit|costco|kroger|safeway|trader joe|whole foods|walmart"),
-    (Category.TRANSPORT, r"транспорт|проезд|такси|метро|ржд|парковк|азс| taxi|taxi|metro|parking|uber (?!eats)|\blyft\b|shell|railway"),
-    (Category.ENTERTAINMENT, r"развлечен|ресторан|кафе|фастфуд|пицц|кино|цифровые товары|streaming|coffee|bakery|dining|doordash|uber eats|mcdonald|netflix|spotify|starbucks|cinema|subscription.*plus|яндекс плюс|yandex\*plus|\bokko\b"),
-    (Category.UTILITIES, r"жкх|жку|электрич|коммуналь|интернет|телеком|связь|ростелеком|\bмтс\b|dom\.ru|utilities|utility|electric|gas bill|verizon|comcast|at&t"),
-    (Category.HEALTH, r"аптек|медицин|здоров|стоматолог|фитнес|pharma|apteka|zdravsiti|\bcvs\b|walgreens|dentist|medical|insurance.*health|blue cross|\bgym\b"),
-    (Category.OTHER, r"перевод|зачислен|пополн|зарплат|наличн|маркетплейс|электроник|одежд|\b(?:sbp|atm|salary|payroll|transfer|zelle|mortgage|insurance|loan|fee|rent|ozon|wildberries|amazon|target|ebay|etsy|shopping|overdraft)\b"),
+NON_MERCHANT = re.compile(
+    r"^(?:перевод|внешний перевод|пополнение|зачисление|зарплат|(?:снятие|внесение) наличных|"
+    r"withdrawal|atm\b|salary\b|payroll\b|transfer\b|zelle\b|xfer\b|direct dep(?:osit)?\b)", re.I,
 )
-NON_MERCHANT = re.compile(r"^(?:перевод|внешний перевод|пополнение|зачисление|зарплат|снятие наличных|withdrawal|atm\b|salary\b|payroll\b|transfer\b|zelle\b)", re.I)
 MASKED_REFERENCE = re.compile(r"(?:операция\s+по\s+(?:карте|счету|счёту)\b.*|\b(?:rrn|utr|auth|ref)\s*[:#]?\s*\w+|\*{2,}\d+)", re.I)
 SUBSCRIPTION = re.compile(r"подписк|subscription|netflix|spotify|яндекс плюс|yandex\*plus|\bokko\b|(?:fit24|фитнес).*(?:абонемент|клуб)", re.I)
 MODEL_BATCH_SIZE = 30
+NON_MERCHANT_CATEGORIES = {Category.CASH, Category.TRANSFERS, *INCOME_CATEGORIES}
 
 
 class CategoryBatch(BaseModel):
@@ -55,17 +44,6 @@ def merchant_name(description: str) -> str | None:
     text = re.sub(r"^(?:покупка\s+в|оплата\s+(?:в|у)|возврат\s+(?:товара|покупки))\s*[.:]?\s*", "", text, flags=re.I)
     text = re.sub(r"\s+(?:zakaz|terminal|order)\s+\d+.*$|\s+\d{2,}\s+[A-Z][A-Z .-]+\bRUS$|\s+[A-Z -]+\bRUS$", "", text)
     return text.strip(" .,:;-–—") or None
-
-
-def category_by_rules(row: Row) -> Category | None:
-    mapped = MCC_CATEGORIES.get(row.mcc)
-    if mapped is not None:
-        return mapped
-    for hint in (row.bank_category, row.description):
-        for category, pattern in CATEGORY_RULES:
-            if re.search(pattern, normalized(hint)):
-                return category
-    return None
 
 
 def model_hint(row: Row) -> str:
@@ -103,7 +81,7 @@ def transaction_labels(rows: list[Row], merchants: list[str | None], categories:
         if row.amount < 0 and merchant:
             purchases[merchant_key].append(index)
             expenses.append(index)
-        if row.amount < 0 and SUBSCRIPTION.search(row.description):
+        if row.amount < 0 and categories[index] is not Category.FINANCIAL_SERVICES and SUBSCRIPTION.search(row.description):
             labels[index].add(Label.SUBSCRIPTION)
 
     for indexes in same_day.values():
@@ -153,20 +131,23 @@ class WorkflowIngestion(Ingestion):
 
     async def _categories(self, rows: list[Row]) -> list[Category]:
         categories = [category_by_rules(row) for row in rows]
-        unknown: dict[str, list[int]] = defaultdict(list)
+        unknown: dict[tuple[str, str], list[int]] = defaultdict(list)
         for index, (row, category) in enumerate(zip(rows, categories, strict=True)):
-            if category is None and not row.mcc and row.status is Status.COMPLETED:
+            if category is None and row.status is Status.COMPLETED and row.amount != 0:
                 hint = model_hint(row)
                 if hint:
-                    unknown[hint].append(index)
+                    direction = "credit" if row.amount > 0 else "debit"
+                    unknown[hint, direction].append(index)
         hints = list(unknown)
         for start in range(0, len(hints), MODEL_BATCH_SIZE):
             batch = dict(enumerate(hints[start:start + MODEL_BATCH_SIZE]))
+            payload = {key: {"description": description, "direction": direction}
+                       for key, (description, direction) in batch.items()}
             try:
                 async with asyncio.timeout(12):
                     result = await self._llm.complete(
                         [{"role": "system", "content": self._system_prompt},
-                         {"role": "user", "content": json.dumps(batch, ensure_ascii=False)}],
+                         {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
                         response_format=CategoryBatch,
                     )
             except (APIError, StructuredOutputError, TimeoutError) as exc:
@@ -175,16 +156,18 @@ class WorkflowIngestion(Ingestion):
             if isinstance(result, CategoryBatch):
                 for key, hint in batch.items():
                     category = result.categories.get(str(key))
-                    if category is not None:
-                        for index in unknown[hint]:
-                            categories[index] = category
+                    if category is None or (category in INCOME_CATEGORIES and hint[1] != "credit"):
+                        continue
+                    for index in unknown[hint]:
+                        categories[index] = category
         return [category or Category.OTHER for category in categories]
 
     async def parse(self, file_bytes: bytes, filename: str) -> list[Transaction]:
         rows = await asyncio.to_thread(read_statement, file_bytes, filename)
         ids = transaction_ids(rows)
-        merchants = [merchant_name(row.description) for row in rows]
         categories = await self._categories(rows)
+        merchants = [None if category in NON_MERCHANT_CATEGORIES else merchant_name(row.description)
+                     for row, category in zip(rows, categories, strict=True)]
         labels = transaction_labels(rows, merchants, categories)
         return [
             Transaction(id=identifier, date=row.moment.date().isoformat(), description=row.description,

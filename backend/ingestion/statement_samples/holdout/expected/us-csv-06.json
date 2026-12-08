@@ -1,0 +1,293 @@
+{
+  "currency": "USD",
+  "opening": "14185.00",
+  "closing_reported": "15617.26",
+  "income": "7533.10",
+  "expense": "6100.84",
+  "period": [
+    "2026-06-01",
+    "2026-06-20"
+  ],
+  "operations": [
+    {
+      "date": "2026-06-01",
+      "description": "MICRO CENTER 1172",
+      "account_amount": "-206.90",
+      "balance_after": "13978.10",
+      "category_expected": "electronics"
+    },
+    {
+      "date": "2026-06-01",
+      "description": "PG&E ELECTRIC",
+      "account_amount": "-100.40",
+      "balance_after": "13877.70",
+      "category_expected": "utilities"
+    },
+    {
+      "date": "2026-06-02",
+      "description": "WEB XFER TO SAVINGS 0137",
+      "account_amount": "-119.08",
+      "balance_after": "13758.62",
+      "category_expected": "transfers"
+    },
+    {
+      "date": "2026-06-02",
+      "description": "JERSEY MIKE'S SUBS #0701",
+      "account_amount": "-272.21",
+      "balance_after": "13486.41",
+      "category_expected": "dining"
+    },
+    {
+      "date": "2026-06-03",
+      "description": "UNITED AIRLINES TICKET 601308",
+      "account_amount": "-298.87",
+      "balance_after": "13187.54",
+      "category_expected": "travel"
+    },
+    {
+      "date": "2026-06-03",
+      "description": "DIRECT DEP NIMBUS PAYROLL",
+      "account_amount": "1127.99",
+      "balance_after": "14315.53",
+      "category_expected": "salary"
+    },
+    {
+      "date": "2026-06-04",
+      "description": "CARD PURCHASE POS 00421",
+      "account_amount": "-309.67",
+      "balance_after": "14005.86",
+      "category_expected": "other"
+    },
+    {
+      "date": "2026-06-04",
+      "description": "SAM'S CLUB #8630",
+      "account_amount": "-159.44",
+      "balance_after": "13846.42",
+      "category_expected": "general_retail"
+    },
+    {
+      "date": "2026-06-05",
+      "description": "DOWNTOWN DENTAL CLINIC 1144",
+      "account_amount": "-114.92",
+      "balance_after": "13731.50",
+      "category_expected": "health"
+    },
+    {
+      "date": "2026-06-05",
+      "description": "ATM CASH DEPOSIT WILLOW 02318",
+      "account_amount": "290.69",
+      "balance_after": "14022.19",
+      "category_expected": "cash"
+    },
+    {
+      "date": "2026-06-06",
+      "description": "UNIQLO USA 01831",
+      "account_amount": "-36.83",
+      "balance_after": "13985.36",
+      "category_expected": "clothing"
+    },
+    {
+      "date": "2026-06-06",
+      "description": "HAMPTON INN AND SUITES 0463",
+      "account_amount": "-153.26",
+      "balance_after": "13832.10",
+      "category_expected": "travel"
+    },
+    {
+      "date": "2026-06-07",
+      "description": "PAYROLL BRIGHTWORKS LLC",
+      "account_amount": "2041.66",
+      "balance_after": "15873.76",
+      "category_expected": "salary"
+    },
+    {
+      "date": "2026-06-07",
+      "description": "ACH CREDIT",
+      "account_amount": "148.79",
+      "balance_after": "16022.55",
+      "category_expected": "other"
+    },
+    {
+      "date": "2026-06-08",
+      "description": "AMZN MKTP US REFUND 0284",
+      "account_amount": "57.29",
+      "balance_after": "16079.84",
+      "category_expected": "marketplaces"
+    },
+    {
+      "date": "2026-06-08",
+      "description": "CINEMARK THEATRES 0642",
+      "account_amount": "-182.80",
+      "balance_after": "15897.04",
+      "category_expected": "entertainment"
+    },
+    {
+      "date": "2026-06-09",
+      "description": "ATM FEE MAIN ST 04483",
+      "account_amount": "-1.43",
+      "balance_after": "15895.61",
+      "category_expected": "financial_services"
+    },
+    {
+      "date": "2026-06-09",
+      "description": "CRATE AND BARREL 017",
+      "account_amount": "-297.67",
+      "balance_after": "15597.94",
+      "category_expected": "home_goods"
+    },
+    {
+      "date": "2026-06-10",
+      "description": "ACH RENT OAK VIEW APARTMENTS",
+      "account_amount": "-1724.75",
+      "balance_after": "13873.19",
+      "category_expected": "housing"
+    },
+    {
+      "date": "2026-06-10",
+      "description": "DIRECT DEP GOVERNMENT BENEFIT",
+      "account_amount": "268.91",
+      "balance_after": "14142.10",
+      "category_expected": "other_income"
+    },
+    {
+      "date": "2026-06-11",
+      "description": "PUBLIX SUPERMARKET 0821",
+      "account_amount": "-53.21",
+      "balance_after": "14088.89",
+      "category_expected": "groceries"
+    },
+    {
+      "date": "2026-06-11",
+      "description": "WAL MART SUPERCENTER 01921",
+      "account_amount": "-261.17",
+      "balance_after": "13827.72",
+      "category_expected": "general_retail"
+    },
+    {
+      "date": "2026-06-12",
+      "description": "NOTION LABS SUBSCRIPTION",
+      "account_amount": "-280.48",
+      "balance_after": "13547.24",
+      "category_expected": "online_services"
+    },
+    {
+      "date": "2026-06-12",
+      "description": "CITY PARKING ZONE 501",
+      "account_amount": "-183.19",
+      "balance_after": "13364.05",
+      "category_expected": "transport"
+    },
+    {
+      "date": "2026-06-13",
+      "description": "MICRO CENTER 1172",
+      "account_amount": "-42.81",
+      "balance_after": "13321.24",
+      "category_expected": "electronics"
+    },
+    {
+      "date": "2026-06-13",
+      "description": "PG&E ELECTRIC",
+      "account_amount": "-112.90",
+      "balance_after": "13208.34",
+      "category_expected": "utilities"
+    },
+    {
+      "date": "2026-06-14",
+      "description": "WEB XFER TO SAVINGS 0137",
+      "account_amount": "-119.31",
+      "balance_after": "13089.03",
+      "category_expected": "transfers"
+    },
+    {
+      "date": "2026-06-14",
+      "description": "JERSEY MIKE'S SUBS #0701",
+      "account_amount": "-200.08",
+      "balance_after": "12888.95",
+      "category_expected": "dining"
+    },
+    {
+      "date": "2026-06-15",
+      "description": "UNITED AIRLINES TICKET 601308",
+      "account_amount": "-188.26",
+      "balance_after": "12700.69",
+      "category_expected": "travel"
+    },
+    {
+      "date": "2026-06-15",
+      "description": "DIRECT DEP NIMBUS PAYROLL",
+      "account_amount": "1259.59",
+      "balance_after": "13960.28",
+      "category_expected": "salary"
+    },
+    {
+      "date": "2026-06-16",
+      "description": "CARD PURCHASE POS 00421",
+      "account_amount": "-17.14",
+      "balance_after": "13943.14",
+      "category_expected": "other"
+    },
+    {
+      "date": "2026-06-16",
+      "description": "SAM'S CLUB #8630",
+      "account_amount": "-130.05",
+      "balance_after": "13813.09",
+      "category_expected": "general_retail"
+    },
+    {
+      "date": "2026-06-17",
+      "description": "DOWNTOWN DENTAL CLINIC 1144",
+      "account_amount": "-235.36",
+      "balance_after": "13577.73",
+      "category_expected": "health"
+    },
+    {
+      "date": "2026-06-17",
+      "description": "ATM CASH DEPOSIT WILLOW 02318",
+      "account_amount": "359.47",
+      "balance_after": "13937.20",
+      "category_expected": "cash"
+    },
+    {
+      "date": "2026-06-18",
+      "description": "UNIQLO USA 01831",
+      "account_amount": "-115.25",
+      "balance_after": "13821.95",
+      "category_expected": "clothing"
+    },
+    {
+      "date": "2026-06-18",
+      "description": "HAMPTON INN AND SUITES 0463",
+      "account_amount": "-103.70",
+      "balance_after": "13718.25",
+      "category_expected": "travel"
+    },
+    {
+      "date": "2026-06-19",
+      "description": "PAYROLL BRIGHTWORKS LLC",
+      "account_amount": "1803.93",
+      "balance_after": "15522.18",
+      "category_expected": "salary"
+    },
+    {
+      "date": "2026-06-19",
+      "description": "ACH CREDIT",
+      "account_amount": "120.07",
+      "balance_after": "15642.25",
+      "category_expected": "other"
+    },
+    {
+      "date": "2026-06-20",
+      "description": "AMZN MKTP US REFUND 0284",
+      "account_amount": "54.71",
+      "balance_after": "15696.96",
+      "category_expected": "marketplaces"
+    },
+    {
+      "date": "2026-06-20",
+      "description": "CINEMARK THEATRES 0642",
+      "account_amount": "-79.70",
+      "balance_after": "15617.26",
+      "category_expected": "entertainment"
+    }
+  ]
+}

@@ -1,0 +1,366 @@
+{
+  "encoding": "utf-8-sig",
+  "currency": "RUB",
+  "operations": [
+    {
+      "operation_date": "2026-06-01",
+      "description": "V KUSNO I TOCHKA 421 MOSKVA RUS",
+      "account_amount": "-2093.01",
+      "status": "completed",
+      "mcc": "5812",
+      "is_exact_repeat": false,
+      "category_expected": "dining"
+    },
+    {
+      "operation_date": "2026-06-01",
+      "description": "Оплата в аптеке ZDOROVYE 073",
+      "account_amount": "-1382.73",
+      "status": "completed",
+      "mcc": "5912",
+      "is_exact_repeat": false,
+      "category_expected": "health"
+    },
+    {
+      "operation_date": "2026-06-02",
+      "description": "LIME STORE 104 MOSKVA RUS",
+      "account_amount": "-1237.09",
+      "status": "pending",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "clothing"
+    },
+    {
+      "operation_date": "2026-06-02",
+      "description": "Кинотеатр MIR ZAL 3",
+      "account_amount": "-2010.99",
+      "status": "completed",
+      "mcc": "5815",
+      "is_exact_repeat": false,
+      "category_expected": "entertainment"
+    },
+    {
+      "operation_date": "2026-06-03",
+      "description": "POSUDNY DOM 008 UFA RUS",
+      "account_amount": "-2037.91",
+      "status": "failed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "home_goods"
+    },
+    {
+      "operation_date": "2026-06-03",
+      "description": "VK CLOUD. Оплата сервиса 301",
+      "account_amount": "-2471.56",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "online_services"
+    },
+    {
+      "operation_date": "2026-06-04",
+      "description": "DNS SHOP 344 UFA RUS",
+      "account_amount": "-2429.87",
+      "status": "reversed",
+      "mcc": "5732",
+      "is_exact_repeat": false,
+      "category_expected": "electronics"
+    },
+    {
+      "operation_date": "2026-06-04",
+      "description": "Перечисление заработной платы. Реестр DEMO 21",
+      "account_amount": "68137.29",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "salary"
+    },
+    {
+      "operation_date": "2026-06-05",
+      "description": "FIX PRICE 3389 SAMARA RUS",
+      "account_amount": "-2642.92",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "general_retail"
+    },
+    {
+      "operation_date": "2026-06-05",
+      "description": "Начисление процентов на остаток",
+      "account_amount": "172.31",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "other_income"
+    },
+    {
+      "operation_date": "2026-06-06",
+      "description": "MEGAMARKET ZAKAZ 717761",
+      "account_amount": "-2039.92",
+      "status": "completed",
+      "mcc": "5399",
+      "is_exact_repeat": false,
+      "category_expected": "marketplaces"
+    },
+    {
+      "operation_date": "2026-06-06",
+      "description": "Перевод по реквизитам на другой счёт",
+      "account_amount": "-1088.87",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "transfers"
+    },
+    {
+      "operation_date": "2026-06-07",
+      "description": "OZON*MARKETPLACE. Возврат заказа 618",
+      "account_amount": "4256",
+      "status": "completed",
+      "mcc": "5399",
+      "is_exact_repeat": false,
+      "category_expected": "marketplaces"
+    },
+    {
+      "operation_date": "2026-06-07",
+      "description": "ATM 1254. Внесение наличных",
+      "account_amount": "6716.58",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "cash"
+    },
+    {
+      "operation_date": "2026-06-08",
+      "description": "Транспорт. Проезд, трамвай 4",
+      "account_amount": "-44.6",
+      "status": "completed",
+      "mcc": "4111",
+      "is_exact_repeat": false,
+      "category_expected": "transport"
+    },
+    {
+      "operation_date": "2026-06-08",
+      "description": "Комиссия за перевод. Платёж DEMO 0510",
+      "account_amount": "-151.27",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "financial_services"
+    },
+    {
+      "operation_date": "2026-06-09",
+      "description": "Авиабилет, электронный заказ 224",
+      "account_amount": "-17259.57",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "travel"
+    },
+    {
+      "operation_date": "2026-06-09",
+      "description": "POS 07611. Оплата картой",
+      "account_amount": "-546.6",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "other"
+    },
+    {
+      "operation_date": "2026-06-10",
+      "description": "Оплата аренды квартиры, договор DEMO 31",
+      "account_amount": "-25235.29",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "housing"
+    },
+    {
+      "operation_date": "2026-06-10",
+      "description": "CHIZHIK 051 ROSTOV RUS",
+      "account_amount": "-565",
+      "status": "completed",
+      "mcc": "5411",
+      "is_exact_repeat": false,
+      "category_expected": "groceries"
+    },
+    {
+      "operation_date": "2026-06-11",
+      "description": "Электроэнергия. Оплата за расчётный период",
+      "account_amount": "-903.69",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "utilities"
+    },
+    {
+      "operation_date": "2026-06-11",
+      "description": "V KUSNO I TOCHKA 421 MOSKVA RUS",
+      "account_amount": "-1580.86",
+      "status": "completed",
+      "mcc": "5812",
+      "is_exact_repeat": false,
+      "category_expected": "dining"
+    },
+    {
+      "operation_date": "2026-06-12",
+      "description": "Оплата в аптеке ZDOROVYE 073",
+      "account_amount": "-2237.55",
+      "status": "completed",
+      "mcc": "5912",
+      "is_exact_repeat": false,
+      "category_expected": "health"
+    },
+    {
+      "operation_date": "2026-06-12",
+      "description": "LIME STORE 104 MOSKVA RUS",
+      "account_amount": "-1434.22",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "clothing"
+    },
+    {
+      "operation_date": "2026-06-13",
+      "description": "Кинотеатр MIR ZAL 3",
+      "account_amount": "-815.37",
+      "status": "completed",
+      "mcc": "5815",
+      "is_exact_repeat": false,
+      "category_expected": "entertainment"
+    },
+    {
+      "operation_date": "2026-06-13",
+      "description": "POSUDNY DOM 008 UFA RUS",
+      "account_amount": "-1458.73",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "home_goods"
+    },
+    {
+      "operation_date": "2026-06-14",
+      "description": "VK CLOUD. Оплата сервиса 301",
+      "account_amount": "-1594.45",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "online_services"
+    },
+    {
+      "operation_date": "2026-06-14",
+      "description": "DNS SHOP 344 UFA RUS",
+      "account_amount": "-379.1",
+      "status": "completed",
+      "mcc": "5732",
+      "is_exact_repeat": false,
+      "category_expected": "electronics"
+    },
+    {
+      "operation_date": "2026-06-15",
+      "description": "Перечисление заработной платы. Реестр DEMO 21",
+      "account_amount": "84760.06",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "salary"
+    },
+    {
+      "operation_date": "2026-06-15",
+      "description": "FIX PRICE 3389 SAMARA RUS",
+      "account_amount": "-2638.7",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "general_retail"
+    },
+    {
+      "operation_date": "2026-06-16",
+      "description": "Начисление процентов на остаток",
+      "account_amount": "88.49",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "other_income"
+    },
+    {
+      "operation_date": "2026-06-16",
+      "description": "MEGAMARKET ZAKAZ 717761",
+      "account_amount": "-947.75",
+      "status": "completed",
+      "mcc": "5399",
+      "is_exact_repeat": false,
+      "category_expected": "marketplaces"
+    },
+    {
+      "operation_date": "2026-06-17",
+      "description": "Перевод по реквизитам на другой счёт",
+      "account_amount": "-1493.66",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "transfers"
+    },
+    {
+      "operation_date": "2026-06-17",
+      "description": "OZON*MARKETPLACE. Возврат заказа 618",
+      "account_amount": "5262.09",
+      "status": "completed",
+      "mcc": "5399",
+      "is_exact_repeat": false,
+      "category_expected": "marketplaces"
+    },
+    {
+      "operation_date": "2026-06-18",
+      "description": "ATM 1254. Внесение наличных",
+      "account_amount": "4085.62",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "cash"
+    },
+    {
+      "operation_date": "2026-06-18",
+      "description": "Транспорт. Проезд, трамвай 4",
+      "account_amount": "-60.49",
+      "status": "completed",
+      "mcc": "4111",
+      "is_exact_repeat": false,
+      "category_expected": "transport"
+    },
+    {
+      "operation_date": "2026-06-19",
+      "description": "Комиссия за перевод. Платёж DEMO 0510",
+      "account_amount": "-92.53",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "financial_services"
+    },
+    {
+      "operation_date": "2026-06-19",
+      "description": "Авиабилет, электронный заказ 224",
+      "account_amount": "-12533.6",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "travel"
+    },
+    {
+      "operation_date": "2026-06-20",
+      "description": "POS 07611. Оплата картой",
+      "account_amount": "-1532.49",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "other"
+    },
+    {
+      "operation_date": "2026-06-20",
+      "description": "Оплата аренды квартиры, договор DEMO 31",
+      "account_amount": "-33123.57",
+      "status": "completed",
+      "mcc": null,
+      "is_exact_repeat": false,
+      "category_expected": "housing"
+    }
+  ]
+}

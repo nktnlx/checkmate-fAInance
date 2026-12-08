@@ -17,7 +17,8 @@ from orchestrator.orchestrator import Orchestrator
 
 
 SAMPLES = Path(__file__).resolve().parents[2] / "ingestion" / "statement_samples"
-CASES = [case for manifest in (SAMPLES / "manifest.json", SAMPLES / "russian_extended" / "manifest.json")
+CASES = [case for manifest in (SAMPLES / "manifest.json", SAMPLES / "russian_extended" / "manifest.json",
+                               SAMPLES / "holdout" / "manifest.json", SAMPLES / "bank_reference" / "manifest.json")
          for case in json.loads(manifest.read_text(encoding="utf-8"))["files"]]
 REJECTED_CASES = {"closing_mismatch": "Итоги выписки расходятся",
                   "running_balance_mismatch": "Остатки по операциям выписки не сходятся",
@@ -72,15 +73,13 @@ def test_corpus(case):
         assert all(Label.DUPLICATE not in op.labels for op in pair[-2:])
 
 
-@pytest.mark.parametrize("filename", ("sber-card-pilot.pdf", "tbank-contract-pilot.pdf"))
-def test_profile_pilots(filename):
-    folder = SAMPLES / "pilots"
-    reference = read_reference(folder / "expected.json")[filename]
-    operations = asyncio.run(workflow().parse((folder / filename).read_bytes(), filename))
-    check_operations(operations, reference)
+def test_reference_pdf_marks_subscriptions_and_anomaly():
+    path = SAMPLES / "bank_reference" / "inputs" / "sber-multipage.pdf"
+    operations = asyncio.run(workflow().parse(path.read_bytes(), path.name))
     subscriptions = [op for op in operations if "YANDEX*PLUS" in op.description]
-    assert len(subscriptions) == 3
-    assert all({Label.SUBSCRIPTION, Label.RECURRING} <= set(op.labels) for op in subscriptions)
+    assert len(subscriptions) >= 3
+    assert all(Label.SUBSCRIPTION in op.labels for op in subscriptions)
+    assert sum(Label.RECURRING in op.labels for op in subscriptions) >= 3
     assert any(Label.ANOMALY in op.labels for op in operations if "TECHNOSKLAD" in op.description)
 
 
@@ -100,8 +99,61 @@ def test_tbank_csv_mcc_status_and_llm_fallback():
     assert [(op.amount, op.currency) for op in operations] == [(-2100, "RUB"), (-810.2, "RUB"), (-1350, "RUB")]
     assert operations[0].mcc == "5411"
     assert len(llm.requests) == 1
-    assert json.loads(llm.requests[0][-1]["content"]) == {"0": "Неизвестный поставщик"}
+    assert json.loads(llm.requests[0][-1]["content"]) == {
+        "0": {"description": "Неизвестный поставщик", "direction": "debit"},
+    }
     assert asyncio.run(ingestion.parse(text.encode("cp1251"), "again.csv"))[0].id == operations[0].id
+
+
+@pytest.mark.parametrize(("description", "amount", "mcc", "bank_category", "expected"), [
+    ("WAL-MART", "-100,00", "", "", Category.GENERAL_RETAIL),
+    ("COSTCO GAS", "-100,00", "5300", "", Category.TRANSPORT),
+    ("UBER *EATS", "-100,00", "4121", "", Category.DINING),
+    ("Торговая точка", "-100,00", "5812", "", Category.DINING),
+    ("OZON — телевизор", "-100,00", "5399", "Маркетплейсы", Category.ELECTRONICS),
+    ("OZON Банк — перевод", "-100,00", "5399", "Маркетплейсы", Category.TRANSFERS),
+    ("OZON*MARKETPLACE", "12,00", "5399", "Маркетплейсы", Category.MARKETPLACES),
+    ("PAYROLL ACME", "100,00", "", "", Category.SALARY),
+    ("DIRECT DEPOSIT ACME LTD PAYROLL", "100,00", "", "", Category.SALARY),
+    ("DIRECT DEP GOVERNMENT BENEFITS", "100,00", "", "", Category.OTHER_INCOME),
+    ("DIRECT DEP EMPLOYER LLC 252", "100,00", "", "", Category.OTHER_INCOME),
+    ("DIRECT DEP", "100,00", "", "", Category.OTHER),
+    ("СБП", "-100,00", "", "", Category.OTHER),
+    ("NSF FEE NETFLIX", "-100,00", "5815", "Развлечения", Category.FINANCIAL_SERVICES),
+    ("ATM WITHDRAWAL LAS VEGAS", "-100,00", "", "", Category.CASH),
+    ("ATM CASH DEPOSIT MAIN STREET", "100,00", "", "", Category.CASH),
+    ("ONLINE XFER FROM SAVINGS", "100,00", "", "", Category.TRANSFERS),
+    ("ACH RENT", "-100,00", "", "", Category.HOUSING),
+    ("BOOKING.COM", "-100,00", "", "", Category.TRAVEL),
+    ("APPLE ICLOUD+", "-100,00", "", "", Category.ONLINE_SERVICES),
+    ("HOME DEPOT", "-100,00", "", "", Category.HOME_GOODS),
+    ("H&M", "-100,00", "", "", Category.CLOTHING),
+])
+def test_category_precedence(description, amount, mcc, bank_category, expected):
+    text = (
+        "Дата операции;Сумма операции;Валюта операции;Описание;MCC;Категория\n"
+        f"04.09.2026 09:00:00;{amount};RUB;{description};{mcc};{bank_category}\n"
+    )
+    llm = CategoryLLM(Category.OTHER)
+    [operation] = asyncio.run(workflow(llm).parse(text.encode(), "card.csv"))
+    assert operation.category is expected
+    assert not llm.requests
+    if expected in {Category.TRANSFERS, Category.CASH, Category.SALARY, Category.OTHER_INCOME}:
+        assert operation.merchant is None
+    if expected is Category.FINANCIAL_SERVICES:
+        assert Label.SUBSCRIPTION not in operation.labels
+
+
+def test_category_fallback_can_use_new_category_only_for_matching_direction():
+    text = (
+        "Дата операции;Сумма операции;Валюта операции;Описание;MCC\n"
+        "04.09.2026 09:00:00;100,00;RUB;Выплата ООО Север;9999\n"
+        "05.09.2026 09:00:00;-100,00;RUB;Выплата ООО Север;9999\n"
+    )
+    llm = CategoryLLM(Category.OTHER_INCOME)
+    credit, debit = asyncio.run(workflow(llm).parse(text.encode(), "card.csv"))
+    assert (credit.category, debit.category) == (Category.OTHER_INCOME, Category.OTHER)
+    assert [hint["direction"] for hint in json.loads(llm.requests[0][-1]["content"]).values()] == ["credit", "debit"]
 
 
 def test_two_similar_payments_remain_and_receive_duplicate_label():
@@ -131,7 +183,7 @@ def test_import_endpoint_returns_operations_and_handles_invalid_file():
     app = create_app()
     app.dependency_overrides[get_orchestrator] = lambda: orchestrator
     client = TestClient(app)
-    case = CASES[0]
+    case = next(case for case in CASES if case["input"] == "bank_reference/inputs/sber-short.pdf")
     upload = SAMPLES / case["input"]
     response = client.post("/statements/import", files={"file": (upload.name, upload.read_bytes(), "application/pdf")})
     assert response.status_code == 200

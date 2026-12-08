@@ -1,0 +1,55 @@
+{
+  "pages": 1,
+  "currency": "RUB",
+  "opening": "73361.31",
+  "income": "71220.70",
+  "expenses": "13321.67",
+  "closing": "131260.34",
+  "operations": [
+    {
+      "operation_date": "2026-01-29",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2026-02-01",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "-5770.84"
+    },
+    {
+      "operation_date": "2026-02-04",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS",
+      "account_amount": "-974.92"
+    },
+    {
+      "operation_date": "2026-02-06",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-02-07",
+      "description": "CHIZHIK 051 ROSTOV RUS",
+      "account_amount": "-782.42"
+    },
+    {
+      "operation_date": "2026-02-12",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-1552"
+    },
+    {
+      "operation_date": "2026-02-13",
+      "description": "METRO KAZAN TERMINAL 016 RUS",
+      "account_amount": "-43.16"
+    },
+    {
+      "operation_date": "2026-02-15",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS",
+      "account_amount": "-749.33"
+    },
+    {
+      "operation_date": "2026-02-19",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных",
+      "account_amount": "-3000.00"
+    }
+  ]
+}

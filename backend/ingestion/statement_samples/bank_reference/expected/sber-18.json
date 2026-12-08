@@ -1,0 +1,110 @@
+{
+  "pages": 2,
+  "currency": "RUB",
+  "opening": "95091.31",
+  "income": "155941.40",
+  "expenses": "20440.41",
+  "closing": "230592.30",
+  "operations": [
+    {
+      "operation_date": "2025-06-04",
+      "description": "DOM.RU LICHNIY KABINET RUS. Операция по карте ****0000",
+      "account_amount": "-718.63"
+    },
+    {
+      "operation_date": "2025-06-01",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-1885.22"
+    },
+    {
+      "operation_date": "2025-05-31",
+      "description": "IP MELNIKOV*COFFEE BAR KAZAN RUS. Операция по карте ****0000",
+      "account_amount": "-490.18"
+    },
+    {
+      "operation_date": "2025-05-29",
+      "description": "TRANSPORT*METRO NIZHNIY NOVGOROD RUS. Операция по карте ****0000",
+      "account_amount": "-44.14"
+    },
+    {
+      "operation_date": "2025-05-28",
+      "description": "Перевод через СБП по номеру телефона. Операция по карте ****0000",
+      "account_amount": "-3337"
+    },
+    {
+      "operation_date": "2025-05-25",
+      "description": "Пополнение. Система быстрых платежей. Операция по карте ****0000",
+      "account_amount": "13500.00"
+    },
+    {
+      "operation_date": "2025-05-22",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-05-18",
+      "description": "CHIZHIK 051 ROSTOV RUS. Операция по карте ****0000",
+      "account_amount": "-1070.05"
+    },
+    {
+      "operation_date": "2025-05-16",
+      "description": "YANDEX*GO TAXI KAZAN RUS. Операция по карте ****0000",
+      "account_amount": "-530.09"
+    },
+    {
+      "operation_date": "2025-05-14",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по карте ****0000",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-05-04",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-867.45"
+    },
+    {
+      "operation_date": "2025-05-05",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных. Операция по карте ****0000",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2025-05-02",
+      "description": "IP MELNIKOV*COFFEE BAR KAZAN RUS. Операция по карте ****0000",
+      "account_amount": "-534.93"
+    },
+    {
+      "operation_date": "2025-04-28",
+      "description": "Перевод через СБП по номеру телефона. Операция по карте ****0000",
+      "account_amount": "-4073"
+    },
+    {
+      "operation_date": "2025-04-25",
+      "description": "DOM.RU LICHNIY KABINET RUS. Операция по карте ****0000",
+      "account_amount": "-762.08"
+    },
+    {
+      "operation_date": "2025-04-22",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-04-20",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS. Операция по карте ****0000",
+      "account_amount": "-955.73"
+    },
+    {
+      "operation_date": "2025-04-19",
+      "description": "YANDEX*GO TAXI KAZAN RUS. Операция по карте ****0000",
+      "account_amount": "-726.87"
+    },
+    {
+      "operation_date": "2025-04-18",
+      "description": "CHIZHIK 051 ROSTOV RUS. Операция по карте ****0000",
+      "account_amount": "-547.04"
+    },
+    {
+      "operation_date": "2025-04-14",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по карте ****0000",
+      "account_amount": "71220.70"
+    }
+  ]
+}
