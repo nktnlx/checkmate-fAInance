@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.0",
     "langchain-core>=1.8.5",
+    "langchain-openai>=1.8.5",
     "langgraph>=1.2.24",
     "langgraph-checkpoint-redis>=0.6.0",
     "openai>=3.60.0",

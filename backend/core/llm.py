@@ -1,13 +1,11 @@
-import json
 import logging
-import re
 import time
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 
 from langchain_core.rate_limiters import InMemoryRateLimiter
-from openai import AsyncOpenAI
-from openai.types.completion_usage import CompletionUsage
-from pydantic import BaseModel, ValidationError
+from langchain_openai import ChatOpenAI
+from pydantic import BaseModel
 
 from core.settings import Settings
 
@@ -15,15 +13,36 @@ logger = logging.getLogger(__name__)
 
 
 class StructuredOutputError(Exception):
-    """response_format не распарсился из ответа провайдера — не любой провайдер
-    реально соблюдает structured output, иногда модель просто пишет обычный
-    текст вместо JSON (отказ, уточняющий вопрос и т.п.). raw_content — что он
-    прислал, чтобы вызывающий код мог сам решить, что с этим делать, вместо
-    необработанного исключения, роняющего запрос."""
+    """response_format не распарсился из ответа провайдера; raw_content — сырой ответ."""
 
     def __init__(self, raw_content: str):
         super().__init__(f"LLM не вернул валидный JSON по схеме: {raw_content!r}")
         self.raw_content = raw_content
+
+
+class ToolCallArgumentsError(Exception):
+    """Провайдер вызвал тул с невалидным JSON в arguments; raw_arguments — сырая строка."""
+
+    def __init__(self, tool_name: str, raw_arguments: str):
+        super().__init__(f"LLM вызвал тул {tool_name!r} с невалидным JSON в arguments: {raw_arguments!r}")
+        self.tool_name = tool_name
+        self.raw_arguments = raw_arguments
+
+
+@dataclass
+class ToolCall:
+    """Вызов тула: имя + уже распарсенные аргументы."""
+
+    name: str
+    arguments: dict
+
+
+@dataclass
+class ToolCallResult:
+    """Результат complete_with_tools: либо tool_call, либо text — ровно одно из двух."""
+
+    tool_call: ToolCall | None = None
+    text: str | None = None
 
 
 class LLM(ABC):
@@ -35,69 +54,51 @@ class LLM(ABC):
         **params,
     ) -> str | BaseModel: ...
 
-
-def _extract_json(text: str) -> str:
-    """Многие OpenAI-совместимые провайдеры (в т.ч. из семинаров) не поддерживают
-    строгий structured output и просто пишут JSON как текст — иногда обёрнутым в
-    ```markdown-забор``` или с комментарием рядом. Достаём первый JSON-объект
-    из текста вместо того, чтобы требовать идеально чистый вывод (как
-    get_json_from_result в семинаре 2)."""
-    match = re.search(r"\{.*\}", text, re.DOTALL)
-    return match.group(0) if match else text
+    @abstractmethod
+    async def complete_with_tools(
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        **params,
+    ) -> ToolCallResult:
+        """Нативный tool-calling: провайдер решает, вызвать ли один из `tools` или ответить текстом."""
 
 
 class OpenAiCompatibleLLM(LLM):
-    """Работает с любым OpenAI-совместимым провайдером через base_url + api_key —
-    как в семинарах курса (Neural Deep, llm7.io, Mistral и т.п.), а не конкретно
-    с OpenAI или Anthropic.
-
-    complete() — единая точка входа и для чат-ответа строкой, и для structured
-    output. Для response_format (pydantic-класс) схема явно показывается модели
-    текстом в промпте (как schema_in_prompt в семинаре 2), а не только через
-    параметр response_format API — многие провайдеры из семинаров (например,
-    через tokenator.top) не умеют в строгий structured output и просто пишут
-    JSON как текст, иногда с markdown-разметкой вокруг; вызываем обычный
-    chat.completions.create(...) и сами достаём и валидируем JSON из ответа
-    (_extract_json), вместо chat.completions.parse(...), который на таких
-    провайдерах падает или тихо не вызывает тул. Системный промпт — не
-    отдельный параметр, а обычное сообщение с role="system" внутри messages.
-    Нужно и агенту (выбор тула, формулировка ответа), и воркфлоу (категоризация)
-    — оба зовут один и тот же LLM.complete(...).
-
-    Асинхронный: вызов провайдера — сетевой I/O, под FastAPI/LangGraph должен быть
-    await, а не блокировать event loop синхронным клиентом.
-
-    Rate-limit (E.18) — InMemoryRateLimiter из семинаров (token bucket, общий на все
-    вызовы через этот инстанс) и логирование вызовов (D.14) — детали реализации,
-    спрятаны внутри.
-    """
+    """Поверх `langchain_openai.ChatOpenAI`, а не руками поверх
+    `openai.AsyncOpenAI`: раньше tool-calling/structured output
+    реализовывались вручную на предположении, что провайдер их не
+    поддерживает нативно — проверено эмпирически для `tokenator.top`, не
+    подтвердилось, ручная реализация не нужна."""
 
     def __init__(self, settings: Settings):
         self._settings = settings
-        self._client = AsyncOpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key)
         self._rate_limiter = InMemoryRateLimiter(
             requests_per_second=settings.llm_requests_per_minute / 60,
             check_every_n_seconds=0.1,
             max_bucket_size=1,
         )
-
-    async def _rate_limit(self) -> None:
-        await self._rate_limiter.aacquire()
+        self._model = ChatOpenAI(
+            model=settings.llm_model,
+            base_url=settings.llm_base_url,
+            api_key=settings.llm_api_key,
+            rate_limiter=self._rate_limiter,
+        )
 
     def _log_call(
         self,
         messages: list[dict],
-        response: str | BaseModel,
+        response: str | BaseModel | ToolCallResult,
         *,
         latency_seconds: float,
-        usage: CompletionUsage | None,
+        usage: dict | None,
     ) -> None:
         logger.info(
             "llm call model=%s latency=%.2fs prompt_tokens=%s completion_tokens=%s",
             self._settings.llm_model,
             latency_seconds,
-            getattr(usage, "prompt_tokens", None),
-            getattr(usage, "completion_tokens", None),
+            (usage or {}).get("input_tokens"),
+            (usage or {}).get("output_tokens"),
         )
         logger.debug("llm messages=%s response=%r", messages, response)
 
@@ -107,43 +108,55 @@ class OpenAiCompatibleLLM(LLM):
         response_format: type[BaseModel] | None = None,
         **params,
     ) -> str | BaseModel:
-        await self._rate_limit()
         started_at = time.monotonic()
-
         if response_format is not None:
-            schema = json.dumps(response_format.model_json_schema(), ensure_ascii=False)
-            schema_messages = messages + [
-                {
-                    "role": "system",
-                    "content": (
-                        "Ответь строго одним JSON-объектом по этой JSON-схеме, без "
-                        f"markdown-разметки (без ```) и без текста до или после JSON:\n{schema}"
-                    ),
-                }
-            ]
-            completion = await self._client.chat.completions.create(
-                model=self._settings.llm_model,
-                messages=schema_messages,
-                **params,
+            # include_raw=True — без него при неудачном парсинге долетает только
+            # исключение парсера, без доступа к сырому ответу модели, который
+            # нужен для StructuredOutputError.raw_content.
+            outcome = await self._model.with_structured_output(response_format, include_raw=True).ainvoke(
+                messages, **params
             )
-            content = completion.choices[0].message.content or ""
-            try:
-                response: str | BaseModel = response_format.model_validate_json(_extract_json(content))
-            except ValidationError as e:
+            raw = outcome["raw"]
+            latency_seconds = time.monotonic() - started_at
+            response: str | BaseModel = outcome["parsed"]
+            self._log_call(messages, response, latency_seconds=latency_seconds, usage=raw.usage_metadata)
+            if response is None:
+                content = raw.content or ""
                 logger.warning("llm вернул не-JSON при response_format=%s: %r", response_format.__name__, content)
-                raise StructuredOutputError(content) from e
+                raise StructuredOutputError(content)
         else:
-            completion = await self._client.chat.completions.create(
-                model=self._settings.llm_model,
-                messages=messages,
-                **params,
-            )
-            response = completion.choices[0].message.content
-
-        self._log_call(
-            messages,
-            response,
-            latency_seconds=time.monotonic() - started_at,
-            usage=completion.usage,
-        )
+            raw = await self._model.ainvoke(messages, **params)
+            latency_seconds = time.monotonic() - started_at
+            response = raw.content
+            self._log_call(messages, response, latency_seconds=latency_seconds, usage=raw.usage_metadata)
         return response
+
+    async def complete_with_tools(
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        **params,
+    ) -> ToolCallResult:
+        started_at = time.monotonic()
+        raw = await self._model.bind_tools(tools, tool_choice="auto").ainvoke(messages, **params)
+        latency_seconds = time.monotonic() - started_at
+
+        if raw.invalid_tool_calls:
+            # args здесь — сырая (не распарсенная) строка: LangChain сам не
+            # смог распарсить arguments как JSON и не роняет весь вызов, а
+            # кладёт это сюда вместо tool_calls — то же самое исключение, что
+            # раньше бросал ручной json.loads(raw_arguments).
+            bad = raw.invalid_tool_calls[0]
+            logger.warning(
+                "llm вызвал тул %s с невалидным JSON в arguments: %r", bad.get("name"), bad.get("args")
+            )
+            raise ToolCallArgumentsError(bad.get("name") or "", bad.get("args") or "")
+
+        if raw.tool_calls:
+            call = raw.tool_calls[0]
+            result = ToolCallResult(tool_call=ToolCall(name=call["name"], arguments=call["args"]))
+        else:
+            result = ToolCallResult(text=raw.content or "")
+
+        self._log_call(messages, result, latency_seconds=latency_seconds, usage=raw.usage_metadata)
+        return result
