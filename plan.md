@@ -127,11 +127,11 @@ Executed by `/wave-planning:wave-execute`. See that skill for the worktree, disp
 ```yaml status
 base_branch: feature/agent
 integration_branch: wave/integration
-integration_head: ddc5508
+integration_head: 0289694
 W1: done
 W2: done
-W3: running
+W3: done
 P5a: done
 P5b: done
-P5c: running
+P5c: done
 ```
