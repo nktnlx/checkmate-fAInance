@@ -23,13 +23,38 @@ export interface SummaryResult {
 // Сужает getTransactions/getSummary до подмножества операций (конкретная метка,
 // категория, статус, мерчант или период) — без фильтра оба метода работают над
 // всей текущей выпиской.
+//
+// statuses/direction/order_by/order_dir/limit — зеркало расширенного
+// TransactionFilter из backend/agent/interfaces.py (F1, group_by/сортировка/
+// multi-status для тулов агента); Gateway.getTransactions/getSummary (дашборд)
+// их не использует, но тот же тип и тот же IndexToolRunner обслуживают и
+// дашборд, и агента (см. HttpGateway.askChat), поэтому поля определены здесь же.
 export interface TransactionFilter {
   label?: Label;
   category?: string;
   status?: Status;
+  statuses?: Status[];
+  direction?: "income" | "expense";
   merchant?: string;
   dateFrom?: string;
   dateTo?: string;
+  order_by?: "date" | "amount" | "amount_abs";
+  order_dir?: "asc" | "desc";
+  limit?: number;
+}
+
+// Агентский запрос/результат агрегации (backend agent.interfaces.SummaryQuery/
+// AgentSummaryResult) — отдельный от дашбордового SummaryResult (byCategory/
+// byMonth), который остаётся зафиксированным форматом Gateway.getSummary.
+export interface SummaryQuery {
+  group_by: "category" | "month" | "merchant" | "label" | "none";
+  metric: "sum" | "count";
+}
+
+export interface AgentSummaryResult {
+  group_by: SummaryQuery["group_by"];
+  metric: SummaryQuery["metric"];
+  values: Record<string, number>;
 }
 
 export interface Gateway {
@@ -38,3 +63,24 @@ export interface Gateway {
   getSummary(filter?: TransactionFilter): Promise<SummaryResult>;
   askChat(question: string): Promise<string>;
 }
+
+// Персистентность чата (threadId + видимый лог) между HttpGateway и ui/index.ts
+// — см. storage/chat-session-store.ts. Простое key-value хранилище, а не
+// IndexedDB: данных мало (пара строк), не нужны ни индексы, ни транзакции —
+// localStorage синхронен и ровно нужного размера; реализация — BrowserStorage
+// в storage/browser-storage.ts, инжектируется ради тестируемости (без неё
+// юнит-тесты не подменят localStorage на фейк).
+export interface KeyValueStore {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+  remove(key: string): void;
+}
+
+export interface ChatMessage {
+  kind: "user" | "answer";
+  text: string;
+}
+
+// Зеркало backend Settings.thread_ttl_seconds (скользящее окно неактивности
+// чекпоинта агента в Redis) — держать в синхроне, если то число изменится.
+export const CHAT_SESSION_TTL_SECONDS = 1800;

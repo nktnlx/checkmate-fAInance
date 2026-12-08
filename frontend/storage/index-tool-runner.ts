@@ -1,5 +1,5 @@
 import type { ToolResult, ToolRunner } from "../gateway/interfaces";
-import type { Transaction, TransactionFilter } from "../ui/gateway";
+import type { SummaryQuery, Transaction, TransactionFilter } from "../ui/gateway";
 
 const DB_NAME = "checkmate-fainance";
 const DB_VERSION = 1;
@@ -35,14 +35,51 @@ function promisifyTransaction(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-function matchesFilter(transaction: Transaction, filter: TransactionFilter): boolean {
+export function matchesFilter(transaction: Transaction, filter: TransactionFilter): boolean {
   if (filter.label && !transaction.labels.includes(filter.label)) return false;
   if (filter.category && transaction.category !== filter.category) return false;
-  if (filter.status && transaction.status !== filter.status) return false;
+  // statuses (multi-value) перекрывает одиночный status, если задан — по
+  // контракту агента (backend/agent/interfaces.py) это два альтернативных
+  // способа задать один и тот же фильтр, не два независимых условия.
+  if (filter.statuses && filter.statuses.length > 0) {
+    if (!filter.statuses.includes(transaction.status)) return false;
+  } else if (filter.status && transaction.status !== filter.status) {
+    return false;
+  }
+  if (filter.direction === "income" && transaction.amount <= 0) return false;
+  if (filter.direction === "expense" && transaction.amount >= 0) return false;
   if (filter.merchant && transaction.merchant !== filter.merchant) return false;
   if (filter.dateFrom && transaction.date < filter.dateFrom) return false;
   if (filter.dateTo && transaction.date > filter.dateTo) return false;
   return true;
+}
+
+export function sortAndLimit(rows: Transaction[], filter: TransactionFilter): Transaction[] {
+  let result = rows;
+  if (filter.order_by) {
+    const key = filter.order_by;
+    const dir = filter.order_dir === "desc" ? -1 : 1;
+    const valueOf = (row: Transaction): number | string => {
+      if (key === "amount_abs") return Math.abs(row.amount);
+      if (key === "amount") return row.amount;
+      return row.date;
+    };
+    result = [...result].sort((a, b) => {
+      const av = valueOf(a);
+      const bv = valueOf(b);
+      if (av === bv) return 0;
+      return av < bv ? -dir : dir;
+    });
+  }
+  // filter.limit !== undefined истинно и для null (бэкенд всегда шлёт все поля
+  // TransactionFilter явно, неустановленные — как null, не отсутствующий ключ):
+  // result.slice(0, null) в JS трактует null как 0 — весь результат обрезался
+  // в пустой массив на КАЖДОМ get_transactions без явного limit. != null ловит
+  // и undefined, и null.
+  if (filter.limit != null) {
+    result = result.slice(0, filter.limit);
+  }
+  return result;
 }
 
 export class IndexToolRunner implements ToolRunner {
@@ -54,9 +91,18 @@ export class IndexToolRunner implements ToolRunner {
         await this.saveTransactions((args.transactions as Transaction[] | undefined) ?? []);
         return {};
       case "get_transactions":
-        return { transactions: await this.getFilteredTransactions(filter) };
+        return { transactions: sortAndLimit(await this.getFilteredTransactions(filter), filter) };
       case "get_summary":
         return await this.getSummary(filter);
+      case "get_summary_query": {
+        // Отдельное имя тула от дашбордового "get_summary" (см.
+        // backend/analytics/index_analytics.py) — агентский запрос с
+        // group_by/metric, args нестандартно вложены ({filter, query}), а не
+        // плоский TransactionFilter, как у остальных тулов.
+        const nestedFilter = (args.filter as TransactionFilter | undefined) ?? {};
+        const query = (args.query as SummaryQuery | undefined) ?? { group_by: "none", metric: "sum" };
+        return await this.getSummaryQuery(nestedFilter, query);
+      }
       default:
         return {};
     }
@@ -110,5 +156,44 @@ export class IndexToolRunner implements ToolRunner {
     }
 
     return { byCategory, byMonth };
+  }
+
+  private async getSummaryQuery(filter: TransactionFilter, query: SummaryQuery): Promise<ToolResult> {
+    // Тот же дефолт на completed, что и у дашбордового getSummary (см. его
+    // комментарий выше) — если статус не задан явно (ни status, ни statuses).
+    const effectiveFilter: TransactionFilter =
+      filter.status || filter.statuses ? filter : { ...filter, status: "completed" };
+
+    const values: Record<string, number> = {};
+    const add = (key: string, amount: number) => {
+      values[key] = (values[key] ?? 0) + amount;
+    };
+
+    for (const transaction of await this.getFilteredTransactions(effectiveFilter)) {
+      const amount = query.metric === "count" ? 1 : transaction.amount;
+
+      switch (query.group_by) {
+        case "category":
+          add(transaction.category, amount);
+          break;
+        case "month":
+          add(transaction.date.slice(0, 7), amount);
+          break;
+        case "merchant":
+          add(transaction.merchant ?? "—", amount);
+          break;
+        case "label":
+          if (transaction.labels.length === 0) {
+            add("—", amount);
+          } else {
+            for (const label of transaction.labels) add(label, amount);
+          }
+          break;
+        default:
+          add("total", amount);
+      }
+    }
+
+    return { group_by: query.group_by, metric: query.metric, values };
   }
 }

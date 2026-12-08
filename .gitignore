@@ -227,3 +227,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Рабочие заметки/схемы, не часть репозитория
+/tmp/
+.worktrees/

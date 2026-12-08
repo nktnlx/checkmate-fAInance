@@ -4,12 +4,29 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - CHECKPOINTER_PATH=/data/checkpointer.db
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    # Когда появится, например, Postgres для гипотетической PostgresAnalytics
+    # (см. docs/conventions.md) — добавляется сюда отдельным сервисом с
+    # healthcheck и depends_on, как redis ниже.
+
+  # Чекпоинтер треда агента (AsyncRedisSaver, см. backend/app/main.py) — нужны
+  # модули RedisJSON + RediSearch, обычный redis-server без них не подходит
+  # (создание индексов и операции с чекпоинтами упадут). redis-stack-server
+  # гарантированно включает оба модуля, в отличие от голого образа redis.
+  redis:
+    image: redis/redis-stack-server:latest
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
     volumes:
-      - checkpointer-data:/data
-    # Пока нет отдельной инфры (БД и т.п.) — один сервис. Когда появится,
-    # например, Postgres для гипотетической PostgresAnalytics (см. docs/conventions.md),
-    # добавляется сюда отдельным сервисом с healthcheck и depends_on.
+      - redis-data:/data
 
 volumes:
-  checkpointer-data:
+  redis-data:

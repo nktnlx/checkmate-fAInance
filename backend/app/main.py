@@ -1,8 +1,11 @@
 import logging
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from langgraph.checkpoint.redis.aio import AsyncRedisSaver
 
 from agent.langgraph_agent import LangGraphAgent
 from analytics.index_analytics import IndexAnalytics
@@ -17,9 +20,8 @@ from orchestrator.orchestrator import Orchestrator
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static")
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(title="checkmate-fAInance")
-
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings()
 
     # Единственное место настройки логирования — дальше каждый модуль сам берёт
@@ -31,13 +33,39 @@ def create_app() -> FastAPI:
 
     ingestion = WorkflowIngestion(llm, prompt_reader, settings)
     index_analytics = IndexAnalytics()
-    agent = LangGraphAgent(tools=index_analytics, llm=llm, settings=settings, prompt_reader=prompt_reader)
 
-    app.state.orchestrator = Orchestrator(
-        ingestion=ingestion,
-        data_store=index_analytics,
-        agent=agent,
-    )
+    # AsyncRedisSaver — чекпоинтер треда агента (многопользовательский бэкенд,
+    # thread_id живёт скользящее окно TTL, а не вечно в памяти процесса — см.
+    # agent/langgraph_agent.py и Settings.thread_ttl_seconds). Поднимается один
+    # раз на весь процесс через FastAPI lifespan, а не на каждый запрос:
+    # asetup() создаёт индексы RediSearch (нужны один раз при старте), а не на
+    # каждый вызов агента. ttl.default_ttl — в МИНУТАХ (контракт библиотеки, не
+    # секунды, как в settings.thread_ttl_seconds, отсюда /60), refresh_on_read
+    # — чтение чекпоинта (ask() на существующий thread_id) тоже сдвигает TTL,
+    # не только запись.
+    ttl = {"default_ttl": settings.thread_ttl_seconds / 60, "refresh_on_read": True}
+    async with AsyncRedisSaver.from_conn_string(settings.redis_url, ttl=ttl) as checkpointer:
+        await checkpointer.asetup()
+
+        agent = LangGraphAgent(
+            tools=index_analytics,
+            llm=llm,
+            settings=settings,
+            prompt_reader=prompt_reader,
+            checkpointer=checkpointer,
+        )
+
+        app.state.orchestrator = Orchestrator(
+            ingestion=ingestion,
+            data_store=index_analytics,
+            agent=agent,
+        )
+
+        yield
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="checkmate-fAInance", lifespan=lifespan)
 
     app.include_router(statements.router)
     app.include_router(chat.router)

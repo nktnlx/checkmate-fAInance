@@ -10,6 +10,7 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 
 class MessageRequest(BaseModel):
     question: str
+    thread_id: str | None = None
 
 
 class ContinueRequest(BaseModel):
@@ -22,7 +23,7 @@ async def send_message(
     body: MessageRequest,
     orchestrator: Orchestrator = Depends(get_orchestrator),
 ) -> ChatResult:
-    return await orchestrator.ask_chat(body.question)
+    return await orchestrator.ask_chat(body.question, thread_id=body.thread_id)
 
 
 @router.post("/continue", response_model=ChatResult)
