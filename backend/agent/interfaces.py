@@ -33,7 +33,13 @@ class TransactionFilter(BaseModel):
     крупнейшую по модулю операцию первой. См. system_prompt.md.
     """
 
-    model_config = ConfigDict(populate_by_name=True)
+    # extra="forbid" — лишнее/не на своём месте поле (например, direction,
+    # попавший в query вместо filter) должно упасть ValidationError в
+    # _tool_node (F2.3: исправимая ошибка, модель может повторить попытку с
+    # верным размещением полей), а не молча проигнорироваться и уйти в тул с
+    # недостающим условием — именно так получался неверный агрегат, который G4
+    # потом ловил постфактум уже после вызова, без шанса на повтор.
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     label: Label | None = None
     category: Category | None = None
@@ -57,7 +63,13 @@ class SummaryQuery(BaseModel):
 
     group_by="none" — без группировки, один агрегат на весь отфильтрованный набор
     (например «сколько всего операций»/«сумма доходов»).
+
+    Поля filter (direction, category и т.п.) сюда не входят — для них filter,
+    а не query; extra="forbid" специально не даёт полю «потеряться» не на своём
+    месте (см. комментарий у TransactionFilter.model_config).
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     group_by: Literal["category", "month", "merchant", "label", "none"] = "none"
     metric: Literal["sum", "count"] = "sum"

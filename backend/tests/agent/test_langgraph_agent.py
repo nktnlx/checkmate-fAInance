@@ -143,6 +143,49 @@ def test_invalid_tool_args_recoverable():
     assert len(tools.calls) == 1
 
 
+def test_misplaced_query_field_is_recoverable_not_silently_ignored():
+    """Регрессия: direction — поле filter, а не query. Раньше SummaryQuery не
+    запрещал лишние поля, поэтому `query: {"direction": "expense", ...}`
+    молча игнорировался (агрегат считался БЕЗ фильтра по направлению —
+    неверный ответ), а G4 ловил это только постфактум в _finalize, без шанса
+    на повтор (жёсткий отказ). TransactionFilter/SummaryQuery теперь
+    extra="forbid" — это превращается в исправимую ошибку ValidationError в
+    _tool_node (F2.3), модель может повторить попытку, разместив direction
+    в filter."""
+    rows = [make_transaction(amount=-100.0)]
+    tools = FakeTools(rows)
+    llm = FakeLLM(
+        [
+            _Decision(
+                decision=_ToolDecision(
+                    type="tool",
+                    tool="get_summary",
+                    filter={},
+                    query={"direction": "expense", "group_by": "none", "metric": "sum"},
+                )
+            ),
+            _Decision(
+                decision=_ToolDecision(
+                    type="tool",
+                    tool="get_summary",
+                    filter={"direction": "expense"},
+                    query={"group_by": "none", "metric": "sum"},
+                )
+            ),
+            _Decision(decision=_AnswerDecision(type="answer", answer="Вы потратили 100 рублей")),
+        ]
+    )
+    agent = make_agent(tools, llm, make_settings(max_tool_calls=5))
+
+    result = asyncio.run(agent.ask("сколько я всего потратил?"))
+
+    assert result.status == "done"
+    assert result.answer == "Вы потратили 100 рублей"
+    # тул реально был вызван один раз успешно (первая, невалидная попытка не дошла до Tools)
+    assert len(tools.calls) == 1
+    assert tools.calls[0][2].group_by == "none"
+
+
 def test_invalid_tool_args_do_not_raise_unhandled_exception():
     rows = [make_transaction()]
     tools = FakeTools(rows)
