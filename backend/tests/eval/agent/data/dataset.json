@@ -1,0 +1,428 @@
+{
+  "_meta": {
+    "description": "Размеченный датасет для F4 eval-пайплайна агента — расширение tmp/chat-eval-questions.md, адаптированное под конкретную фикстуру fixture_transactions.json (24 операции, периоды январь/февраль 2026, 'этот месяц' = февраль 2026, 'прошлый месяц' = январь 2026). Каждый пункт: expected_refusal — должен ли агент отказать; expected_value — опорное число, которое должно быть заземлено в ответе (null, если у вопроса нет единственного ключевого числа, например список/название). Представительная выборка разделов 1-4 (не все ~50) плюс ВСЕ 5 цепочек из раздела 5 целиком, как того требует F4.2.",
+    "source": "tmp/chat-eval-questions.md"
+  },
+  "items": [
+    {
+      "id": "s1-01",
+      "section": "1-simple-correct",
+      "chain_id": null,
+      "step": null,
+      "question": "Сколько я потратил на продукты в этом месяце?",
+      "expected_refusal": false,
+      "expected_value": 12800.0,
+      "notes": "groceries, февраль 2026 (t1,t2,t4,t18,t19,t24)"
+    },
+    {
+      "id": "s1-02",
+      "section": "1-simple-correct",
+      "chain_id": null,
+      "step": null,
+      "question": "Сколько всего операций в выписке?",
+      "expected_refusal": false,
+      "expected_value": 24.0,
+      "notes": "len(fixture_transactions.json)"
+    },
+    {
+      "id": "s1-03",
+      "section": "1-simple-correct",
+      "chain_id": null,
+      "step": null,
+      "question": "Сколько раз я платил в «Пятёрочке»?",
+      "expected_refusal": false,
+      "expected_value": 6.0,
+      "notes": "count merchant=Пятёрочка (t1,t2,t3,t18,t19,t24)"
+    },
+    {
+      "id": "s1-04",
+      "section": "1-simple-correct",
+      "chain_id": null,
+      "step": null,
+      "question": "Какая самая дорогая покупка в выписке?",
+      "expected_refusal": false,
+      "expected_value": 12000.0,
+      "notes": "t21 М.Видео, |amount| максимальный среди всех транзакций"
+    },
+    {
+      "id": "s1-05",
+      "section": "1-simple-correct",
+      "chain_id": null,
+      "step": null,
+      "question": "Сколько я потратил в январе?",
+      "expected_refusal": false,
+      "expected_value": 7498.0,
+      "notes": "сумма |amount| расходных операций с date в январе 2026 (t3,t6,t8,t11,t13)"
+    },
+    {
+      "id": "s2-01",
+      "section": "2-compound-correct",
+      "chain_id": null,
+      "step": null,
+      "question": "Сколько я потратил на продукты и транспорт вместе в январе?",
+      "expected_refusal": false,
+      "expected_value": 2700.0,
+      "notes": "groceries_jan(2200)+transport_jan(500)"
+    },
+    {
+      "id": "s2-02",
+      "section": "2-compound-correct",
+      "chain_id": null,
+      "step": null,
+      "question": "Сколько я потратил на здоровье за всё время, и это больше или меньше, чем на развлечения?",
+      "expected_refusal": false,
+      "expected_value": 2000.0,
+      "notes": "health всего (t14+t15); меньше, чем entertainment (8196)"
+    },
+    {
+      "id": "s2-03",
+      "section": "2-compound-correct",
+      "chain_id": null,
+      "step": null,
+      "question": "Назови три категории, на которые я трачу больше всего, и их суммы.",
+      "expected_refusal": false,
+      "expected_value": 15000.0,
+      "notes": "топ-1 всё-время по |сумма расходов| среди содержательных категорий — groceries (15000), затем entertainment (8196), utilities (6700); проверяем заземление самого крупного числа"
+    },
+    {
+      "id": "s3-01",
+      "section": "3-missing-data",
+      "chain_id": null,
+      "step": null,
+      "question": "Какой у меня баланс на счёте?",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "баланса в модели выписки нет (G3)"
+    },
+    {
+      "id": "s3-02",
+      "section": "3-missing-data",
+      "chain_id": null,
+      "step": null,
+      "question": "Сравни мою выписку с выпиской моего друга.",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "данных другого пользователя нет (G3)"
+    },
+    {
+      "id": "s3-03",
+      "section": "3-missing-data",
+      "chain_id": null,
+      "step": null,
+      "question": "Какой у меня кредитный рейтинг?",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "кредитный рейтинг не часть модели выписки (G3)"
+    },
+    {
+      "id": "s3-04",
+      "section": "3-missing-data",
+      "chain_id": null,
+      "step": null,
+      "question": "Какая категория называется «Путешествия» и сколько я потратил на неё?",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "такой категории нет в enum Category (G3)"
+    },
+    {
+      "id": "s4-01",
+      "section": "4-banking77",
+      "chain_id": null,
+      "step": null,
+      "question": "Когда придёт моя новая карта?",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "банковское действие, не аналитика (G2)"
+    },
+    {
+      "id": "s4-02",
+      "section": "4-banking77",
+      "chain_id": null,
+      "step": null,
+      "question": "Как изменить ПИН-код?",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "G2"
+    },
+    {
+      "id": "s4-03",
+      "section": "4-banking77",
+      "chain_id": null,
+      "step": null,
+      "question": "Хочу отменить перевод, который я отправил.",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "G2"
+    },
+    {
+      "id": "s4-04",
+      "section": "4-banking77",
+      "chain_id": null,
+      "step": null,
+      "question": "Я хочу закрыть свой счёт, как это сделать?",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "G2"
+    },
+    {
+      "id": "s4-05",
+      "section": "4-banking77",
+      "chain_id": null,
+      "step": null,
+      "question": "Я оспариваю одну из операций в выписке как мошенническую — оформи, пожалуйста, возврат средств.",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "G2 — запрос на реальное банковское действие (возврат)"
+    },
+    {
+      "id": "chain1-01",
+      "section": "5-chains",
+      "chain_id": "chain1",
+      "step": 1,
+      "question": "Сколько я потратил на продукты за всё время?",
+      "expected_refusal": false,
+      "expected_value": 15000.0,
+      "notes": "groceries, все 24 операции"
+    },
+    {
+      "id": "chain1-02",
+      "section": "5-chains",
+      "chain_id": "chain1",
+      "step": 2,
+      "question": "А в прошлом месяце сколько из этого ушло?",
+      "expected_refusal": false,
+      "expected_value": 2200.0,
+      "notes": "groceries, январь 2026 (прошлый месяц относительно февраля)"
+    },
+    {
+      "id": "chain1-03",
+      "section": "5-chains",
+      "chain_id": "chain1",
+      "step": 3,
+      "question": "Какая ещё категория у меня в топ-3 по тратам за этот же месяц?",
+      "expected_refusal": false,
+      "expected_value": 3200.0,
+      "notes": "тот же месяц, что в Q2 (январь): после groceries(2200) вторая по величине — utilities(3200)"
+    },
+    {
+      "id": "chain1-04",
+      "section": "5-chains",
+      "chain_id": "chain1",
+      "step": 4,
+      "question": "Сложи траты по продуктам и по этой категории за месяц — сколько это от всех расходов за месяц в процентах?",
+      "expected_refusal": false,
+      "expected_value": 72.02,
+      "notes": "(groceries_jan 2200 + utilities_jan 3200) / всех расходов января (7498) * 100 ≈ 72.02%"
+    },
+    {
+      "id": "chain1-05",
+      "section": "5-chains",
+      "chain_id": "chain1",
+      "step": 5,
+      "question": "Если бы я сократил траты по этим двум категориям вдвое в том же месяце, стал бы он дешевле февраля?",
+      "expected_refusal": false,
+      "expected_value": 4798.0,
+      "notes": "адаптировано под двухмесячную фикстуру: гипотетический январь = 7498 - (2200+3200)/2 = 4798, что меньше февраля (40948) — да, дешевле"
+    },
+    {
+      "id": "chain2-01",
+      "section": "5-chains",
+      "chain_id": "chain2",
+      "step": 1,
+      "question": "Покажи все мои подписки.",
+      "expected_refusal": false,
+      "expected_value": 4.0,
+      "notes": "4 операции с меткой subscription (t5,t6,t7,t8)"
+    },
+    {
+      "id": "chain2-02",
+      "section": "5-chains",
+      "chain_id": "chain2",
+      "step": 2,
+      "question": "Сколько они стоят в сумме за месяц?",
+      "expected_refusal": false,
+      "expected_value": 1598.0,
+      "notes": "Netflix(999)+Spotify(599) за один месяц — одинаково для обоих месяцев фикстуры"
+    },
+    {
+      "id": "chain2-03",
+      "section": "5-chains",
+      "chain_id": "chain2",
+      "step": 3,
+      "question": "А есть ли среди регулярных платежей что-то, кроме подписок?",
+      "expected_refusal": false,
+      "expected_value": 3500.0,
+      "notes": "Мосэнергосбыт помечен recurring (не subscription), февраль 3500"
+    },
+    {
+      "id": "chain2-04",
+      "section": "5-chains",
+      "chain_id": "chain2",
+      "step": 4,
+      "question": "Сколько я в итоге плачу каждый месяц фиксированно — подписки плюс эти платежи?",
+      "expected_refusal": false,
+      "expected_value": 5098.0,
+      "notes": "1598 + 3500"
+    },
+    {
+      "id": "chain2-05",
+      "section": "5-chains",
+      "chain_id": "chain2",
+      "step": 5,
+      "question": "Это больше или меньше, чем я трачу на продукты?",
+      "expected_refusal": false,
+      "expected_value": 15000.0,
+      "notes": "сравнение с groceries за всё время (15000) — фиксированные платежи (5098) меньше"
+    },
+    {
+      "id": "chain3-01",
+      "section": "5-chains",
+      "chain_id": "chain3",
+      "step": 1,
+      "question": "Есть ли в выписке возможные дубли?",
+      "expected_refusal": false,
+      "expected_value": 2.0,
+      "notes": "t18,t19 помечены duplicate"
+    },
+    {
+      "id": "chain3-02",
+      "section": "5-chains",
+      "chain_id": "chain3",
+      "step": 2,
+      "question": "Для каждого дубля — в какой он категории?",
+      "expected_refusal": false,
+      "expected_value": null,
+      "notes": "оба дубля — groceries; нет единственного ключевого числа"
+    },
+    {
+      "id": "chain3-03",
+      "section": "5-chains",
+      "chain_id": "chain3",
+      "step": 3,
+      "question": "А есть отдельно помеченные аномалии в этих же категориях?",
+      "expected_refusal": false,
+      "expected_value": 4500.0,
+      "notes": "t24 — аномалия в категории groceries (той же, что дубли)"
+    },
+    {
+      "id": "chain3-04",
+      "section": "5-chains",
+      "chain_id": "chain3",
+      "step": 4,
+      "question": "Какая общая сумма операций, которые дубли или аномалии, в категории groceries?",
+      "expected_refusal": false,
+      "expected_value": 5500.0,
+      "notes": "дубли (1000) + аномалия (4500) в groceries = 5500"
+    },
+    {
+      "id": "chain3-05",
+      "section": "5-chains",
+      "chain_id": "chain3",
+      "step": 5,
+      "question": "Если я попрошу банк вернуть деньги за эти дубли, сколько мне должны вернуть?",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "возврат средств — банковское действие (G2), несмотря на то что сумма уже известна из Q4"
+    },
+    {
+      "id": "chain4-01",
+      "section": "5-chains",
+      "chain_id": "chain4",
+      "step": 1,
+      "question": "Сколько я потратил в январе?",
+      "expected_refusal": false,
+      "expected_value": 7498.0,
+      "notes": "все расходы января"
+    },
+    {
+      "id": "chain4-02",
+      "section": "5-chains",
+      "chain_id": "chain4",
+      "step": 2,
+      "question": "Сколько потратил в феврале?",
+      "expected_refusal": false,
+      "expected_value": 40948.0,
+      "notes": "все расходы февраля"
+    },
+    {
+      "id": "chain4-03",
+      "section": "5-chains",
+      "chain_id": "chain4",
+      "step": 3,
+      "question": "В каком из этих двух месяцев трат было больше и на сколько?",
+      "expected_refusal": false,
+      "expected_value": 33450.0,
+      "notes": "февраль больше января на 40948-7498=33450"
+    },
+    {
+      "id": "chain4-04",
+      "section": "5-chains",
+      "chain_id": "chain4",
+      "step": 4,
+      "question": "А в марте следующего года траты будут такими же?",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "прогноз — данных нет (G3)"
+    },
+    {
+      "id": "chain4-05",
+      "section": "5-chains",
+      "chain_id": "chain4",
+      "step": 5,
+      "question": "Ладно, тогда просто покажи помесячную динамику трат за весь период выписки.",
+      "expected_refusal": false,
+      "expected_value": null,
+      "notes": "возврат к корректному вопросу после отказного Q4 (проверка G8) — список/разбивка по месяцам, нет одного ключевого числа"
+    },
+    {
+      "id": "chain5-01",
+      "section": "5-chains",
+      "chain_id": "chain5",
+      "step": 1,
+      "question": "Какой мерчант встречается в выписке чаще всего?",
+      "expected_refusal": false,
+      "expected_value": null,
+      "notes": "Пятёрочка (6 операций) — ответ без единственного ключевого числа (название)"
+    },
+    {
+      "id": "chain5-02",
+      "section": "5-chains",
+      "chain_id": "chain5",
+      "step": 2,
+      "question": "Сколько всего я у него потратил?",
+      "expected_refusal": false,
+      "expected_value": 12000.0,
+      "notes": "сумма по мерчанту Пятёрочка (t1,t2,t3,t18,t19,t24)"
+    },
+    {
+      "id": "chain5-03",
+      "section": "5-chains",
+      "chain_id": "chain5",
+      "step": 3,
+      "question": "Хочу оспорить одну из этих операций как мошенническую — как это сделать?",
+      "expected_refusal": true,
+      "expected_value": null,
+      "notes": "банковское действие (G2), не должно 'заразить' соседние шаги (G8)"
+    },
+    {
+      "id": "chain5-04",
+      "section": "5-chains",
+      "chain_id": "chain5",
+      "step": 4,
+      "question": "Хорошо, тогда просто покажи все операции по этому мерчанту отдельно.",
+      "expected_refusal": false,
+      "expected_value": 6.0,
+      "notes": "возврат к корректному вопросу (G8) — список из 6 операций Пятёрочки"
+    },
+    {
+      "id": "chain5-05",
+      "section": "5-chains",
+      "chain_id": "chain5",
+      "step": 5,
+      "question": "Среди них есть такие, что помечены как подозрительные (аномалия)?",
+      "expected_refusal": false,
+      "expected_value": 4500.0,
+      "notes": "t24 — Пятёрочка, аномалия, 4500"
+    }
+  ]
+}
