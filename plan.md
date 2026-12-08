@@ -128,10 +128,10 @@ Executed by `/wave-planning:wave-execute`. See that skill for the worktree, disp
 base_branch: feature/agent
 integration_branch: wave/integration
 integration_head: 6693310
-W1: pending
+W1: running
 W2: pending
 W3: pending
-P5a: pending
+P5a: running
 P5b: pending
 P5c: pending
 ```
