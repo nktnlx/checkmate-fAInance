@@ -3,7 +3,8 @@ import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from langgraph.checkpoint.redis.aio import AsyncRedisSaver
 
@@ -13,6 +14,7 @@ from app.routes import chat, statements
 from core.llm import OpenAiCompatibleLLM
 from core.prompts import PromptReader
 from core.settings import Settings
+from ingestion.statement_parsing import StatementError
 from ingestion.workflow_ingestion import WorkflowIngestion
 from orchestrator.orchestrator import Orchestrator
 
@@ -66,6 +68,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="checkmate-fAInance", lifespan=lifespan)
+
+    @app.exception_handler(StatementError)
+    async def invalid_statement(_request: Request, exc: StatementError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
 
     app.include_router(statements.router)
     app.include_router(chat.router)

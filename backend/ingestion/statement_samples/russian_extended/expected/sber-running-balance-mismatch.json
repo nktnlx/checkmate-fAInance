@@ -1,0 +1,58 @@
+{
+  "pages": 1,
+  "opening": "61720.31",
+  "income": "2490.30",
+  "expense": "3657.70",
+  "closing": "60552.91",
+  "closing_reported": "60552.91",
+  "operations": [
+    {
+      "source_row": 3,
+      "is_exact_repeat": false,
+      "operation_date": "2026-01-03",
+      "displayed_operation_date": "03.01.2026 09:50",
+      "posted_date": "2026-01-05",
+      "displayed_posted_date": "05.01.2026",
+      "bank_category": "Супермаркеты",
+      "description": "Возврат покупки. MAGNIT MM 0281 PERM RUS. Операция по карте ****0000",
+      "merchant": "Магнит",
+      "account_amount": "2490.30",
+      "operation_amount": "2490.30",
+      "operation_currency": "RUB",
+      "balance_after": "60552.91",
+      "labels_to_expect": []
+    },
+    {
+      "source_row": 2,
+      "is_exact_repeat": false,
+      "operation_date": "2026-01-01",
+      "displayed_operation_date": "01.01.2026 11:08",
+      "posted_date": "2026-01-02",
+      "displayed_posted_date": "02.01.2026",
+      "bank_category": "Кафе и рестораны",
+      "description": "GALLERY COFFEE. Оплата за рубежом. Операция по карте ****0000",
+      "merchant": "Gallery Coffee",
+      "account_amount": "-1167.40",
+      "operation_amount": "-13.35",
+      "operation_currency": "EUR",
+      "balance_after": "58062.62",
+      "labels_to_expect": []
+    },
+    {
+      "source_row": 1,
+      "is_exact_repeat": false,
+      "operation_date": "2025-12-31",
+      "displayed_operation_date": "31.12.2025 18:43",
+      "posted_date": "2026-01-02",
+      "displayed_posted_date": "02.01.2026",
+      "bank_category": "Супермаркеты",
+      "description": "MAGNIT MM 0281 PERM RUS. Операция по карте ****0000",
+      "merchant": "Магнит",
+      "account_amount": "-2490.30",
+      "operation_amount": "-2490.30",
+      "operation_currency": "RUB",
+      "balance_after": "59230.01",
+      "labels_to_expect": []
+    }
+  ]
+}

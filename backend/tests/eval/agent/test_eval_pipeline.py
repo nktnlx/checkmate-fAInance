@@ -1,4 +1,5 @@
 import asyncio
+import subprocess
 import sys
 from pathlib import Path
 
@@ -65,6 +66,15 @@ def test_fixture_tools_get_summary_defaults_to_completed_only():
 
 def test_uses_mock_tools_only():
     """Прогон мини-пайплайна не должен импортировать backend.analytics/backend.ingestion."""
+    # Other tests may already have imported these modules in the pytest process.
+    subprocess.run(
+        [sys.executable, "-B", "-c", "import test_eval_pipeline as test; test._assert_mock_tools_only()"],
+        cwd=Path(__file__).resolve().parent,
+        check=True,
+    )
+
+
+def _assert_mock_tools_only():
     assert "analytics" not in sys.modules
     assert "ingestion" not in sys.modules
 

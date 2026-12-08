@@ -1,0 +1,58 @@
+{
+  "pages": 1,
+  "opening": "61720.31",
+  "income": "93335.59",
+  "expense": "0",
+  "closing": "155055.90",
+  "closing_reported": "155055.90",
+  "operations": [
+    {
+      "source_row": 1,
+      "is_exact_repeat": false,
+      "operation_date": "2026-05-24",
+      "displayed_operation_date": "24.05.26",
+      "posted_date": "2026-05-24",
+      "displayed_posted_date": "24.05.26",
+      "bank_category": null,
+      "description": "Пополнение через СБП",
+      "merchant": null,
+      "account_amount": "18500.00",
+      "operation_amount": "18500.00",
+      "operation_currency": "RUB",
+      "balance_after": null,
+      "labels_to_expect": []
+    },
+    {
+      "source_row": 2,
+      "is_exact_repeat": false,
+      "operation_date": "2026-05-27",
+      "displayed_operation_date": "27.05.26",
+      "posted_date": "2026-05-28",
+      "displayed_posted_date": "28.05.26",
+      "bank_category": null,
+      "description": "Перевод от другого клиента",
+      "merchant": null,
+      "account_amount": "6700.35",
+      "operation_amount": "6700.35",
+      "operation_currency": "RUB",
+      "balance_after": null,
+      "labels_to_expect": []
+    },
+    {
+      "source_row": 3,
+      "is_exact_repeat": false,
+      "operation_date": "2026-05-28",
+      "displayed_operation_date": "28.05.26",
+      "posted_date": "2026-05-28",
+      "displayed_posted_date": "28.05.26",
+      "bank_category": null,
+      "description": "Зачисление заработной платы",
+      "merchant": null,
+      "account_amount": "68135.24",
+      "operation_amount": "68135.24",
+      "operation_currency": "RUB",
+      "balance_after": null,
+      "labels_to_expect": []
+    }
+  ]
+}

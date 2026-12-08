@@ -1,0 +1,365 @@
+{
+  "transaction_generator_commit": "7418fa18ebc261c81a0133ead633d63e84a03cf9",
+  "files": [
+    {
+      "split": "development",
+      "profile": "sber-pdf",
+      "scenario": "short",
+      "input": "development/inputs/sber-pdf-01.pdf",
+      "expected": "development/expected/sber-pdf-01.json",
+      "input_rows": 9,
+      "unique_rows": 9,
+      "pages": 1
+    },
+    {
+      "split": "development",
+      "profile": "sber-pdf",
+      "scenario": "regular",
+      "input": "development/inputs/sber-pdf-02.pdf",
+      "expected": "development/expected/sber-pdf-02.json",
+      "input_rows": 29,
+      "unique_rows": 29,
+      "pages": 2
+    },
+    {
+      "split": "development",
+      "profile": "sber-pdf",
+      "scenario": "multi_page",
+      "input": "development/inputs/sber-pdf-03.pdf",
+      "expected": "development/expected/sber-pdf-03.json",
+      "input_rows": 58,
+      "unique_rows": 58,
+      "pages": 4
+    },
+    {
+      "split": "development",
+      "profile": "tbank-pdf",
+      "scenario": "short",
+      "input": "development/inputs/tbank-pdf-01.pdf",
+      "expected": "development/expected/tbank-pdf-01.json",
+      "input_rows": 9,
+      "unique_rows": 9,
+      "pages": 1
+    },
+    {
+      "split": "development",
+      "profile": "tbank-pdf",
+      "scenario": "regular",
+      "input": "development/inputs/tbank-pdf-02.pdf",
+      "expected": "development/expected/tbank-pdf-02.json",
+      "input_rows": 29,
+      "unique_rows": 29,
+      "pages": 2
+    },
+    {
+      "split": "development",
+      "profile": "tbank-pdf",
+      "scenario": "multi_page",
+      "input": "development/inputs/tbank-pdf-03.pdf",
+      "expected": "development/expected/tbank-pdf-03.json",
+      "input_rows": 58,
+      "unique_rows": 58,
+      "pages": 3
+    },
+    {
+      "split": "development",
+      "profile": "us-activity-csv",
+      "scenario": "short",
+      "input": "development/inputs/us-activity-csv-01.csv",
+      "expected": "development/expected/us-activity-csv-01.json",
+      "input_rows": 9,
+      "unique_rows": 9,
+      "pages": null
+    },
+    {
+      "split": "development",
+      "profile": "us-activity-csv",
+      "scenario": "regular",
+      "input": "development/inputs/us-activity-csv-02.csv",
+      "expected": "development/expected/us-activity-csv-02.json",
+      "input_rows": 29,
+      "unique_rows": 29,
+      "pages": null
+    },
+    {
+      "split": "development",
+      "profile": "us-activity-csv",
+      "scenario": "multi_page",
+      "input": "development/inputs/us-activity-csv-03.csv",
+      "expected": "development/expected/us-activity-csv-03.json",
+      "input_rows": 58,
+      "unique_rows": 58,
+      "pages": null
+    },
+    {
+      "split": "development",
+      "profile": "us-checking-pdf",
+      "scenario": "short",
+      "input": "development/inputs/us-checking-pdf-01.pdf",
+      "expected": "development/expected/us-checking-pdf-01.json",
+      "input_rows": 9,
+      "unique_rows": 9,
+      "pages": 1
+    },
+    {
+      "split": "development",
+      "profile": "us-checking-pdf",
+      "scenario": "regular",
+      "input": "development/inputs/us-checking-pdf-02.pdf",
+      "expected": "development/expected/us-checking-pdf-02.json",
+      "input_rows": 29,
+      "unique_rows": 29,
+      "pages": 2
+    },
+    {
+      "split": "development",
+      "profile": "us-checking-pdf",
+      "scenario": "multi_page",
+      "input": "development/inputs/us-checking-pdf-03.pdf",
+      "expected": "development/expected/us-checking-pdf-03.json",
+      "input_rows": 58,
+      "unique_rows": 58,
+      "pages": 3
+    },
+    {
+      "split": "evaluation",
+      "profile": "sber-pdf",
+      "scenario": "short",
+      "input": "evaluation/inputs/sber-pdf-01.pdf",
+      "expected": "evaluation/expected/sber-pdf-01.json",
+      "input_rows": 9,
+      "unique_rows": 9,
+      "pages": 1
+    },
+    {
+      "split": "evaluation",
+      "profile": "sber-pdf",
+      "scenario": "regular",
+      "input": "evaluation/inputs/sber-pdf-02.pdf",
+      "expected": "evaluation/expected/sber-pdf-02.json",
+      "input_rows": 29,
+      "unique_rows": 29,
+      "pages": 2
+    },
+    {
+      "split": "evaluation",
+      "profile": "sber-pdf",
+      "scenario": "multi_page",
+      "input": "evaluation/inputs/sber-pdf-03.pdf",
+      "expected": "evaluation/expected/sber-pdf-03.json",
+      "input_rows": 58,
+      "unique_rows": 58,
+      "pages": 4
+    },
+    {
+      "split": "evaluation",
+      "profile": "sber-pdf",
+      "scenario": "exact_repeat",
+      "input": "evaluation/inputs/sber-pdf-04.pdf",
+      "expected": "evaluation/expected/sber-pdf-04.json",
+      "input_rows": 21,
+      "unique_rows": 20,
+      "pages": 2
+    },
+    {
+      "split": "evaluation",
+      "profile": "sber-pdf",
+      "scenario": "closing_mismatch",
+      "input": "evaluation/inputs/sber-pdf-05.pdf",
+      "expected": "evaluation/expected/sber-pdf-05.json",
+      "input_rows": 27,
+      "unique_rows": 27,
+      "pages": 2
+    },
+    {
+      "split": "evaluation",
+      "profile": "sber-pdf",
+      "scenario": "same_day",
+      "input": "evaluation/inputs/sber-pdf-06.pdf",
+      "expected": "evaluation/expected/sber-pdf-06.json",
+      "input_rows": 24,
+      "unique_rows": 24,
+      "pages": 2
+    },
+    {
+      "split": "evaluation",
+      "profile": "tbank-pdf",
+      "scenario": "short",
+      "input": "evaluation/inputs/tbank-pdf-01.pdf",
+      "expected": "evaluation/expected/tbank-pdf-01.json",
+      "input_rows": 9,
+      "unique_rows": 9,
+      "pages": 1
+    },
+    {
+      "split": "evaluation",
+      "profile": "tbank-pdf",
+      "scenario": "regular",
+      "input": "evaluation/inputs/tbank-pdf-02.pdf",
+      "expected": "evaluation/expected/tbank-pdf-02.json",
+      "input_rows": 29,
+      "unique_rows": 29,
+      "pages": 2
+    },
+    {
+      "split": "evaluation",
+      "profile": "tbank-pdf",
+      "scenario": "multi_page",
+      "input": "evaluation/inputs/tbank-pdf-03.pdf",
+      "expected": "evaluation/expected/tbank-pdf-03.json",
+      "input_rows": 58,
+      "unique_rows": 58,
+      "pages": 3
+    },
+    {
+      "split": "evaluation",
+      "profile": "tbank-pdf",
+      "scenario": "exact_repeat",
+      "input": "evaluation/inputs/tbank-pdf-04.pdf",
+      "expected": "evaluation/expected/tbank-pdf-04.json",
+      "input_rows": 21,
+      "unique_rows": 20,
+      "pages": 2
+    },
+    {
+      "split": "evaluation",
+      "profile": "tbank-pdf",
+      "scenario": "closing_mismatch",
+      "input": "evaluation/inputs/tbank-pdf-05.pdf",
+      "expected": "evaluation/expected/tbank-pdf-05.json",
+      "input_rows": 27,
+      "unique_rows": 27,
+      "pages": 2
+    },
+    {
+      "split": "evaluation",
+      "profile": "tbank-pdf",
+      "scenario": "same_day",
+      "input": "evaluation/inputs/tbank-pdf-06.pdf",
+      "expected": "evaluation/expected/tbank-pdf-06.json",
+      "input_rows": 24,
+      "unique_rows": 24,
+      "pages": 2
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-activity-csv",
+      "scenario": "short",
+      "input": "evaluation/inputs/us-activity-csv-01.csv",
+      "expected": "evaluation/expected/us-activity-csv-01.json",
+      "input_rows": 9,
+      "unique_rows": 9,
+      "pages": null
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-activity-csv",
+      "scenario": "regular",
+      "input": "evaluation/inputs/us-activity-csv-02.csv",
+      "expected": "evaluation/expected/us-activity-csv-02.json",
+      "input_rows": 29,
+      "unique_rows": 29,
+      "pages": null
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-activity-csv",
+      "scenario": "multi_page",
+      "input": "evaluation/inputs/us-activity-csv-03.csv",
+      "expected": "evaluation/expected/us-activity-csv-03.json",
+      "input_rows": 58,
+      "unique_rows": 58,
+      "pages": null
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-activity-csv",
+      "scenario": "exact_repeat",
+      "input": "evaluation/inputs/us-activity-csv-04.csv",
+      "expected": "evaluation/expected/us-activity-csv-04.json",
+      "input_rows": 21,
+      "unique_rows": 20,
+      "pages": null
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-activity-csv",
+      "scenario": "closing_mismatch",
+      "input": "evaluation/inputs/us-activity-csv-05.csv",
+      "expected": "evaluation/expected/us-activity-csv-05.json",
+      "input_rows": 27,
+      "unique_rows": 27,
+      "pages": null
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-activity-csv",
+      "scenario": "same_day",
+      "input": "evaluation/inputs/us-activity-csv-06.csv",
+      "expected": "evaluation/expected/us-activity-csv-06.json",
+      "input_rows": 24,
+      "unique_rows": 24,
+      "pages": null
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-checking-pdf",
+      "scenario": "short",
+      "input": "evaluation/inputs/us-checking-pdf-01.pdf",
+      "expected": "evaluation/expected/us-checking-pdf-01.json",
+      "input_rows": 9,
+      "unique_rows": 9,
+      "pages": 1
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-checking-pdf",
+      "scenario": "regular",
+      "input": "evaluation/inputs/us-checking-pdf-02.pdf",
+      "expected": "evaluation/expected/us-checking-pdf-02.json",
+      "input_rows": 29,
+      "unique_rows": 29,
+      "pages": 2
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-checking-pdf",
+      "scenario": "multi_page",
+      "input": "evaluation/inputs/us-checking-pdf-03.pdf",
+      "expected": "evaluation/expected/us-checking-pdf-03.json",
+      "input_rows": 58,
+      "unique_rows": 58,
+      "pages": 3
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-checking-pdf",
+      "scenario": "exact_repeat",
+      "input": "evaluation/inputs/us-checking-pdf-04.pdf",
+      "expected": "evaluation/expected/us-checking-pdf-04.json",
+      "input_rows": 21,
+      "unique_rows": 20,
+      "pages": 1
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-checking-pdf",
+      "scenario": "closing_mismatch",
+      "input": "evaluation/inputs/us-checking-pdf-05.pdf",
+      "expected": "evaluation/expected/us-checking-pdf-05.json",
+      "input_rows": 27,
+      "unique_rows": 27,
+      "pages": 2
+    },
+    {
+      "split": "evaluation",
+      "profile": "us-checking-pdf",
+      "scenario": "same_day",
+      "input": "evaluation/inputs/us-checking-pdf-06.pdf",
+      "expected": "evaluation/expected/us-checking-pdf-06.json",
+      "input_rows": 24,
+      "unique_rows": 24,
+      "pages": 2
+    }
+  ]
+}

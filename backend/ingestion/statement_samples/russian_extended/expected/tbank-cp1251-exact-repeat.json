@@ -1,0 +1,38 @@
+{
+  "encoding": "cp1251",
+  "currency": "RUB",
+  "operations": [
+    {
+      "operation_date": "2025-12-31",
+      "description": "MAGNIT MM 0281 PERM RUS",
+      "account_amount": "-2490.30",
+      "status": "completed",
+      "mcc": "5411",
+      "is_exact_repeat": false
+    },
+    {
+      "operation_date": "2026-01-01",
+      "description": "GALLERY COFFEE. Оплата за рубежом",
+      "account_amount": "-1167.40",
+      "status": "completed",
+      "mcc": "5812",
+      "is_exact_repeat": false
+    },
+    {
+      "operation_date": "2026-01-01",
+      "description": "GALLERY COFFEE. Оплата за рубежом",
+      "account_amount": "-1167.40",
+      "status": "completed",
+      "mcc": "5812",
+      "is_exact_repeat": true
+    },
+    {
+      "operation_date": "2026-01-03",
+      "description": "Возврат покупки. MAGNIT MM 0281 PERM RUS",
+      "account_amount": "2490.30",
+      "status": "completed",
+      "mcc": "5411",
+      "is_exact_repeat": false
+    }
+  ]
+}
