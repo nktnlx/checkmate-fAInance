@@ -24,6 +24,14 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
 }
 
 export class HttpGateway implements Gateway {
+  // Многоходовой диалог: тот же thread_id переиспользуется на следующих
+  // вопросах этой же загруженной выписки (бэкенд сам достраивает историю —
+  // см. LangGraphAgent.ask), поэтому вопрос 2 может опираться на ответ 1.
+  // Сброс — только при загрузке новой выписки (новый контекст для чата).
+  // Это внутреннее состояние реализации, не часть интерфейса Gateway/контракта
+  // ToolRunner — askChat(question) снаружи выглядит так же, как раньше.
+  private threadId: string | null = null;
+
   constructor(private readonly toolRunner: ToolRunner) {}
 
   async importStatement(file: File): Promise<Transaction[]> {
@@ -43,6 +51,7 @@ export class HttpGateway implements Gateway {
     // Бэкенд ничего не хранит — операции сразу же кладём в IndexedDB через storage,
     // чтобы дашборд мог их потом перечитать без повторного похода на бэк.
     await this.toolRunner.runTool("save_transactions", { transactions });
+    this.threadId = null;
 
     return transactions;
   }
@@ -63,7 +72,7 @@ export class HttpGateway implements Gateway {
   }
 
   async askChat(question: string): Promise<string> {
-    let response = await postJson<ChatResponse>("/chat/message", { question });
+    let response = await postJson<ChatResponse>("/chat/message", { question, thread_id: this.threadId });
 
     while (response.status === "need_data") {
       const result = await this.toolRunner.runTool(response.tool ?? "", response.tool_args ?? {});
@@ -73,6 +82,7 @@ export class HttpGateway implements Gateway {
       });
     }
 
+    this.threadId = response.thread_id;
     return response.answer ?? "";
   }
 }

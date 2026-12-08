@@ -184,8 +184,7 @@ class LangGraphAgent(Agent):
                 ),
             }
             answer = await self._llm.complete(state["history"] + [notice])
-            history = state["history"] + [{"role": "assistant", "content": answer}]
-            return self._finalize(state, history, answer)
+            return self._finalize(state, state["history"], answer)
 
         messages = state["history"] + [self._budget_notice(rounds)]
 
@@ -195,17 +194,16 @@ class LangGraphAgent(Agent):
             # Модель ответила обычным текстом вместо JSON по схеме (отказ,
             # уточняющий вопрос и т.п.) — отдаём этот текст пользователю как есть,
             # а не роняем запрос необработанным исключением.
-            history = state["history"] + [{"role": "assistant", "content": e.raw_content}]
-            return self._finalize(state, history, e.raw_content)
+            return self._finalize(state, state["history"], e.raw_content)
 
         choice = decision.decision
-        history = state["history"] + [{"role": "assistant", "content": decision.model_dump_json()}]
 
         if isinstance(choice, _ToolDecision):
+            history = state["history"] + [{"role": "assistant", "content": decision.model_dump_json()}]
             args = {"filter": choice.filter, "query": choice.query, "response_format": choice.response_format}
             return {"history": history, "pending_tool": choice.tool, "pending_args": args}
 
-        return self._finalize(state, history, choice.answer)
+        return self._finalize(state, state["history"], choice.answer)
 
     def _finalize(self, state: _GraphState, history: list[dict], draft_answer: str) -> dict:
         """Прогоняет все зарегистрированные гардрейлы перед тем, как отдать
@@ -213,7 +211,14 @@ class LangGraphAgent(Agent):
         хода: вопрос этого диалога, черновик ответа, все вызовы тулов (успешные)
         этого диалога. Если хоть один гардрейл не прошёл — черновик не
         возвращается как есть, вместо него — отказ/исправленный ответ,
-        отражающий нарушение."""
+        отражающий нарушение.
+
+        В history (ещё без черновика/финального ответа этого хода) дописывается
+        именно финальный ответ — тот же текст, что увидел пользователь, а не
+        сырой JSON решения модели и не черновик, который гардрейл мог заменить.
+        Важно для многоходового диалога (тот же thread_id на новом вопросе,
+        см. ask()): модель должна «помнить» то же, что реально было отвечено, а
+        не внутреннее представление решения или отменённый гардрейлом черновик."""
 
         context = {
             "question": state.get("question", ""),
@@ -237,7 +242,8 @@ class LangGraphAgent(Agent):
         else:
             answer = draft_answer
 
-        return {"history": history, "answer": answer, "pending_tool": None}
+        final_history = history + [{"role": "assistant", "content": answer}]
+        return {"history": final_history, "answer": answer, "pending_tool": None}
 
     def _route_after_llm(self, state: _GraphState) -> str:
         return "tool" if state.get("pending_tool") else END
@@ -328,11 +334,23 @@ class LangGraphAgent(Agent):
         if tool_result is not None:
             graph_input = Command(resume=tool_result)
         else:
-            graph_input = {
-                "history": [
+            # Многоходовой диалог: тот же thread_id на новом вопросе — не
+            # «чистый лист». history без Annotated-редьюсера в _GraphState
+            # просто перезаписывается последним input, поэтому при продолжении
+            # треда явно дочитываем прошлый чекпоинт и достраиваем историю, а
+            # не начинаем с одного system+user, как для первого вопроса треда.
+            snapshot = await self._graph.aget_state(config)
+            prior_history = snapshot.values.get("history") if snapshot.values else None
+            history = (
+                prior_history + [{"role": "user", "content": question}]
+                if prior_history
+                else [
                     {"role": "system", "content": self._system_prompt},
                     {"role": "user", "content": question},
-                ],
+                ]
+            )
+            graph_input = {
+                "history": history,
                 "rounds": 0,
                 "question": question,
                 "tool_calls": [],

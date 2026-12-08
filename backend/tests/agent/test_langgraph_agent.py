@@ -395,3 +395,47 @@ def test_g4_semantic_arg_error_is_recoverable_before_tool_call():
     assert result.answer == "Вот операции"
     # первая, противоречивая попытка не дошла до Tools — реально вызван один раз
     assert len(tools.calls) == 1
+
+
+def test_same_thread_id_continues_conversation_history():
+    """Многоходовой диалог: повторное ask() с тем же thread_id не начинает
+    разговор с чистого листа — модель видит и предыдущий вопрос, и реально
+    показанный пользователю финальный ответ (а не сырой JSON решения)."""
+    llm = FakeLLM(
+        [
+            _Decision(decision=_AnswerDecision(type="answer", answer="Ответ 1")),
+            _Decision(decision=_AnswerDecision(type="answer", answer="Ответ 2")),
+        ]
+    )
+    agent = make_agent(FakeTools([]), llm)
+
+    result1 = asyncio.run(agent.ask("Вопрос 1"))
+    assert result1.status == "done"
+    assert result1.answer == "Ответ 1"
+
+    result2 = asyncio.run(agent.ask("Вопрос 2", thread_id=result1.thread_id))
+    assert result2.status == "done"
+    assert result2.answer == "Ответ 2"
+
+    second_call_contents = [m["content"] for m in llm.calls[1]["messages"]]
+    assert any("Вопрос 1" in c for c in second_call_contents)
+    assert any("Ответ 1" in c for c in second_call_contents)
+    assert any("Вопрос 2" in c for c in second_call_contents)
+
+
+def test_new_thread_id_starts_fresh_conversation():
+    """Разные thread_id (как и None по умолчанию) не делят историю — второй
+    вопрос без указания треда не должен видеть первый."""
+    llm = FakeLLM(
+        [
+            _Decision(decision=_AnswerDecision(type="answer", answer="Ответ 1")),
+            _Decision(decision=_AnswerDecision(type="answer", answer="Ответ 2")),
+        ]
+    )
+    agent = make_agent(FakeTools([]), llm)
+
+    asyncio.run(agent.ask("Вопрос 1"))
+    asyncio.run(agent.ask("Вопрос 2"))
+
+    second_call_contents = [m["content"] for m in llm.calls[1]["messages"]]
+    assert not any("Вопрос 1" in c for c in second_call_contents)
