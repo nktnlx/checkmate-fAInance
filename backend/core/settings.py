@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     llm_model: str
     llm_requests_per_minute: float = 18
     max_tool_calls: int = 5
-    thread_ttl_seconds: int = 300
-    checkpointer_path: str = "mock-checkpointer.db"
+    # Скользящее окно неактивности треда агента (AsyncRedisSaver, см.
+    # agent/langgraph_agent.py): обновляется при каждом сообщении, не жёсткий
+    # лимит на разговор целиком. 30 минут — запас на паузу/чтение ответа между
+    # сообщениями (LLM-вызов сам по себе может занимать 30-50+ секунд), а не
+    # просто подгон под редкую активность.
+    thread_ttl_seconds: int = 1800
+    redis_url: str = "redis://redis:6379"
     log_level: str = "INFO"

@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal, TypedDict
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
@@ -114,7 +115,14 @@ class LangGraphAgent(Agent):
     settings.max_tool_calls. Тулы client-side (см. docs/conventions.md «Доступ
     агента к IndexedDB»): tool-node вызывает Tools.get_transactions/get_summary,
     которые внутри дёргают interrupt() — граф приостанавливается, состояние несёт
-    checkpointer (MemorySaver для MVP) под thread_id, resume — Command(resume=...).
+    checkpointer под thread_id, resume — Command(resume=...).
+
+    checkpointer — внешняя зависимость, не создаётся внутри класса: в проде это
+    AsyncRedisSaver с TTL (многопользовательский бэкенд, тред живёт скользящее
+    окно settings.thread_ttl_seconds, а не вечно в памяти процесса) — его нужно
+    асинхронно поднять (asetup()) один раз при старте приложения, см.
+    app/main.py. По умолчанию (в т.ч. во всех тестах этого модуля) —
+    MemorySaver(), самодостаточный и синхронный, без внешних сервисов.
 
     guardrails — список проверок, прогоняемых перед финальным ответом (F3,
     реализация G1-G10 — вне скоупа этого модуля). Если не передан явно, лениво
@@ -130,6 +138,7 @@ class LangGraphAgent(Agent):
         settings: Settings,
         prompt_reader: PromptReader,
         guardrails: Sequence[Callable[[dict], GuardrailResult]] | None = None,
+        checkpointer: BaseCheckpointSaver | None = None,
     ):
         self._tools = tools
         self._llm = llm
@@ -138,16 +147,16 @@ class LangGraphAgent(Agent):
         if guardrails is None:
             from agent.guardrails import ALL_GUARDRAILS as guardrails  # noqa: PLC0415
         self._guardrails = guardrails
-        self._graph = self._build_graph()
+        self._graph = self._build_graph(checkpointer or MemorySaver())
 
-    def _build_graph(self):
+    def _build_graph(self, checkpointer: BaseCheckpointSaver):
         builder = StateGraph(_GraphState)
         builder.add_node("llm", self._llm_node)
         builder.add_node("tool", self._tool_node)
         builder.add_edge(START, "llm")
         builder.add_conditional_edges("llm", self._route_after_llm, ["tool", END])
         builder.add_edge("tool", "llm")
-        return builder.compile(checkpointer=MemorySaver())
+        return builder.compile(checkpointer=checkpointer)
 
     def _budget_notice(self, rounds: int) -> dict:
         """Явное (не молчаливое) сообщение модели об оставшемся бюджете вызовов
