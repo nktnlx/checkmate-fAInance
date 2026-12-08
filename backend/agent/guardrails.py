@@ -238,8 +238,15 @@ def _grounded_numbers(ctx: dict) -> set[float]:
             result = _to_plain(call.get("result"))
             _collect_numbers(result, leaves, aggregates)
             # Значения агрегата get_summary — «итоговые» числа, как и агрегаты списков.
+            # DETAILED оборачивает их в {"values": {...}}, CONCISE отдаёт голый
+            # {группа: число} без обёртки (см. _render_summary) — оба случая здесь
+            # нужно ловить одинаково, иначе сравнение по месяцам/категориям на
+            # дефолтном CONCISE-формате не видит сами значения как агрегаты вовсе
+            # (только их сумму/среднее/count как единый контейнер в _collect_numbers).
             if isinstance(result, dict) and isinstance(result.get("values"), dict):
                 aggregates.update(abs(float(v)) for v in result["values"].values() if _is_number(v))
+            elif call.get("tool") == "get_summary" and isinstance(result, dict):
+                aggregates.update(abs(float(v)) for v in result.values() if _is_number(v))
             elif _is_number(result):
                 aggregates.add(abs(float(result)))
         _collect_numbers(call.get("args"), leaves, aggregates)
@@ -257,9 +264,14 @@ def _grounded_numbers(ctx: dict) -> set[float]:
         if b:
             derived.add(a / b)
             derived.add(a / b * 100)
+            # «на сколько % изменилось относительно b» (прирост/падение) —
+            # отдельная от отношения a/b величина, которую естественно
+            # формулирует модель («стало на 75% меньше», «снижение в 4 раза»).
+            derived.add(abs(a - b) / b * 100)
         if a:
             derived.add(b / a)
             derived.add(b / a * 100)
+            derived.add(abs(a - b) / a * 100)
     return grounded | derived
 
 
