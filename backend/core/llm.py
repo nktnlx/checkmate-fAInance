@@ -3,6 +3,7 @@ import logging
 import re
 import time
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 
 from langchain_core.rate_limiters import InMemoryRateLimiter
 from openai import AsyncOpenAI
@@ -26,6 +27,45 @@ class StructuredOutputError(Exception):
         self.raw_content = raw_content
 
 
+class ToolCallArgumentsError(Exception):
+    """Провайдер вызвал тул (нативный tool-calling, не ручной JSON-протокол), но
+    arguments пришли не валидным JSON — на практике редкость, но не теоретическая
+    (сетевой глюк/урезанный ответ по лимиту токенов), и в отличие от
+    StructuredOutputError здесь нет текстового fallback-содержимого, которое
+    можно отдать как есть: это сломанный вызов тула, а не обычный ответ.
+    raw_arguments — сырая строка, чтобы вызывающий код мог залогировать/решить,
+    что делать (например, вернуть модели исправимую ошибку), вместо
+    необработанного json.JSONDecodeError."""
+
+    def __init__(self, tool_name: str, raw_arguments: str):
+        super().__init__(f"LLM вызвал тул {tool_name!r} с невалидным JSON в arguments: {raw_arguments!r}")
+        self.tool_name = tool_name
+        self.raw_arguments = raw_arguments
+
+
+@dataclass
+class ToolCall:
+    """Один вызов тула, который попросил сделать провайдер: имя + уже
+    распарсенные (не сырая JSON-строка) аргументы."""
+
+    name: str
+    arguments: dict
+
+
+@dataclass
+class ToolCallResult:
+    """Результат complete_with_tools — размеченное объединение «провайдер хочет
+    вызвать тул» (tool_call заполнен, text — None) и «провайдер ответил текстом,
+    тул не нужен» (text заполнен, tool_call — None), ровно то, что реально можно
+    получить от нативного OpenAI-совместимого tool-calling API за один ответ
+    (message.tool_calls ИЛИ message.content, см. OpenAiCompatibleLLM.complete_with_tools).
+    Датакласс, а не BaseModel: здесь не нужна JSON-(де)сериализация или валидация
+    схемы, только структурная проверка на стороне вызывающего кода (if result.tool_call)."""
+
+    tool_call: ToolCall | None = None
+    text: str | None = None
+
+
 class LLM(ABC):
     @abstractmethod
     async def complete(
@@ -34,6 +74,24 @@ class LLM(ABC):
         response_format: type[BaseModel] | None = None,
         **params,
     ) -> str | BaseModel: ...
+
+    @abstractmethod
+    async def complete_with_tools(
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        **params,
+    ) -> ToolCallResult:
+        """Нативный tool-calling (в отличие от complete(response_format=...),
+        который для structured output полагается на ручной JSON-в-тексте
+        протокол, см. _extract_json) — провайдер сам решает, вызвать ли один из
+        `tools` (JSON Schema тулов в формате OpenAI function-calling) или
+        ответить обычным текстом, и в первом случае сразу отдаёт распарсенные
+        аргументы, без regex-извлечения JSON из сырого текста ответа.
+
+        Обязательный контракт `LLM`: агент (LangGraphAgent) выбирает тул только
+        через этот метод, поэтому каждая реализация (в т.ч. тестовые дублёры)
+        обязана его поддерживать."""
 
 
 def _extract_json(text: str) -> str:
@@ -64,6 +122,13 @@ class OpenAiCompatibleLLM(LLM):
     Нужно и агенту (выбор тула, формулировка ответа), и воркфлоу (категоризация)
     — оба зовут один и тот же LLM.complete(...).
 
+    complete_with_tools() — отдельный метод для нативного OpenAI-совместимого
+    tool-calling (`tools=`/`tool_choice="auto"`, `message.tool_calls`), а не
+    перегрузка complete(): эмпирически подтверждено, что настроенный провайдер
+    (glm-5.3-flash через api.tokenator.top) корректно поддерживает этот путь
+    (в отличие от предположения, на котором раньше строился ручной JSON-протокол
+    выбора тула) — не нуждается в _extract_json/ручной JSON-схеме в промпте.
+
     Асинхронный: вызов провайдера — сетевой I/O, под FastAPI/LangGraph должен быть
     await, а не блокировать event loop синхронным клиентом.
 
@@ -87,7 +152,7 @@ class OpenAiCompatibleLLM(LLM):
     def _log_call(
         self,
         messages: list[dict],
-        response: str | BaseModel,
+        response: str | BaseModel | ToolCallResult,
         *,
         latency_seconds: float,
         usage: CompletionUsage | None,
@@ -101,15 +166,26 @@ class OpenAiCompatibleLLM(LLM):
         )
         logger.debug("llm messages=%s response=%r", messages, response)
 
+    async def _create_completion(self, messages: list[dict], **params):
+        """Общая часть complete()/complete_with_tools(): rate-limit (E.18) и
+        замер латентности — один и тот же инстанс InMemoryRateLimiter и один и
+        тот же способ мерить время для обоих путей вызова провайдера, вместо
+        дублирования в каждом методе."""
+        await self._rate_limit()
+        started_at = time.monotonic()
+        completion = await self._client.chat.completions.create(
+            model=self._settings.llm_model,
+            messages=messages,
+            **params,
+        )
+        return completion, time.monotonic() - started_at
+
     async def complete(
         self,
         messages: list[dict],
         response_format: type[BaseModel] | None = None,
         **params,
     ) -> str | BaseModel:
-        await self._rate_limit()
-        started_at = time.monotonic()
-
         if response_format is not None:
             schema = json.dumps(response_format.model_json_schema(), ensure_ascii=False)
             schema_messages = messages + [
@@ -121,11 +197,7 @@ class OpenAiCompatibleLLM(LLM):
                     ),
                 }
             ]
-            completion = await self._client.chat.completions.create(
-                model=self._settings.llm_model,
-                messages=schema_messages,
-                **params,
-            )
+            completion, latency_seconds = await self._create_completion(schema_messages, **params)
             content = completion.choices[0].message.content or ""
             try:
                 response: str | BaseModel = response_format.model_validate_json(_extract_json(content))
@@ -133,17 +205,47 @@ class OpenAiCompatibleLLM(LLM):
                 logger.warning("llm вернул не-JSON при response_format=%s: %r", response_format.__name__, content)
                 raise StructuredOutputError(content) from e
         else:
-            completion = await self._client.chat.completions.create(
-                model=self._settings.llm_model,
-                messages=messages,
-                **params,
-            )
+            completion, latency_seconds = await self._create_completion(messages, **params)
             response = completion.choices[0].message.content
 
         self._log_call(
             messages,
             response,
-            latency_seconds=time.monotonic() - started_at,
+            latency_seconds=latency_seconds,
             usage=completion.usage,
         )
         return response
+
+    async def complete_with_tools(
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        **params,
+    ) -> ToolCallResult:
+        # tool_choice="auto" (не "required"): провайдер должен иметь возможность
+        # ответить обычным текстом, если ни один тул не нужен (например,
+        # финальный ответ пользователю) — эмпирически подтверждено, что
+        # настроенный провайдер (glm-5.3-flash через api.tokenator.top) делает
+        # это корректно, не вызывая тул вхолостую.
+        completion, latency_seconds = await self._create_completion(
+            messages, tools=tools, tool_choice="auto", **params
+        )
+        message = completion.choices[0].message
+        tool_calls = message.tool_calls or []
+
+        if tool_calls:
+            call = tool_calls[0]
+            raw_arguments = call.function.arguments
+            try:
+                arguments = json.loads(raw_arguments)
+            except json.JSONDecodeError as e:
+                logger.warning(
+                    "llm вызвал тул %s с невалидным JSON в arguments: %r", call.function.name, raw_arguments
+                )
+                raise ToolCallArgumentsError(call.function.name, raw_arguments) from e
+            result = ToolCallResult(tool_call=ToolCall(name=call.function.name, arguments=arguments))
+        else:
+            result = ToolCallResult(text=message.content or "")
+
+        self._log_call(messages, result, latency_seconds=latency_seconds, usage=completion.usage)
+        return result
