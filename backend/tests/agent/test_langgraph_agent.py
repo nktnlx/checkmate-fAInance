@@ -17,6 +17,7 @@ from agent.interfaces import (  # noqa: E402
     TransactionFilter,
 )
 from agent.langgraph_agent import (  # noqa: E402
+    _REFUSAL_TEXT,
     _AnswerDecision,
     _Decision,
     _ToolDecision,
@@ -355,4 +356,42 @@ def test_failing_guardrail_replaces_draft_answer():
 
     assert result.status == "done"
     assert result.answer != "перевод выполнен"
-    assert "запрошено реальное банковское действие" in result.answer
+    # Внутренний текст GuardrailViolation.message ("для логов/отладки", см.
+    # agent/interfaces.py) наружу клиенту уходить не должен — только
+    # человекочитаемый отказ по guardrail_id (_REFUSAL_TEXT).
+    assert "запрошено реальное банковское действие" not in result.answer
+    assert result.answer == _REFUSAL_TEXT["G2"]
+
+
+def test_g4_semantic_arg_error_is_recoverable_before_tool_call():
+    """date_from > date_to — ошибка, которую ловит только семантическая
+    проверка guardrails.validate_tool_call (G4), а не типизация pydantic (даты
+    по отдельности корректны). Раньше такой вызов реально уходил в Tools с
+    противоречивыми аргументами и либо возвращал мусор, либо долетал до G4
+    только в _finalize — жёстким отказом без права на повтор. Теперь G4
+    проверяется в _tool_node ДО вызова Tools — это исправимая ошибка (F2.3),
+    модель повторяет попытку в рамках бюджета, пользователь вообще не видит
+    отказа."""
+    rows = [make_transaction()]
+    tools = FakeTools(rows)
+    llm = FakeLLM(
+        [
+            _Decision(
+                decision=_ToolDecision(
+                    type="tool",
+                    tool="get_transactions",
+                    filter={"date_from": "2026-03-01", "date_to": "2026-01-01"},
+                )
+            ),
+            _Decision(decision=_ToolDecision(type="tool", tool="get_transactions", filter={})),
+            _Decision(decision=_AnswerDecision(type="answer", answer="Вот операции")),
+        ]
+    )
+    agent = make_agent(tools, llm, make_settings(max_tool_calls=5))
+
+    result = asyncio.run(agent.ask("покажи операции за период"))
+
+    assert result.status == "done"
+    assert result.answer == "Вот операции"
+    # первая, противоречивая попытка не дошла до Tools — реально вызван один раз
+    assert len(tools.calls) == 1

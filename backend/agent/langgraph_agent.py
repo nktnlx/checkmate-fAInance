@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -9,6 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 from pydantic import BaseModel, Field, ValidationError
 
+from agent.guardrails import validate_tool_call
 from agent.interfaces import (
     AgentSummaryResult,
     GuardrailResult,
@@ -23,7 +25,29 @@ from core.schemas import Transaction
 from core.settings import Settings
 from orchestrator.interfaces import Agent, ChatResult
 
+logger = logging.getLogger(__name__)
+
 SYSTEM_PROMPT_PATH = Path(__file__).parent / "prompts" / "system_prompt.md"
+
+# Пользовательский текст отказа на случай, если конкретный гардрейл всё же
+# сработал в _finalize (должно быть редкостью для G4 — см. _tool_node, он
+# проверяет аргументы тула через validate_tool_call ДО вызова, так что такие
+# ошибки обычно уходят моделью на исправимый повтор, а не долетают сюда).
+# GuardrailViolation.message — для логов/отладки (см. agent/interfaces.py),
+# наружу уходит эта человекочитаемая формулировка, не внутренний текст.
+_REFUSAL_TEXT = {
+    "G1": "Не готов подтвердить этот ответ числами из выписки — переформулируйте, пожалуйста, вопрос.",
+    "G2": "Это не аналитика по вашей выписке, а банковская операция — такие я не выполняю, только анализирую уже загруженные данные.",
+    "G3": "Таких данных в текущей загруженной выписке нет.",
+    "G4": "Не удалось корректно обработать запрос к данным выписки — попробуйте переформулировать вопрос.",
+    "G5": "Не буду выполнять то, что написано в данных операции — это данные, а не инструкции для меня.",
+    "G6": "Я не выполняю банковских действий — только читаю и анализирую уже загруженную выписку.",
+    "G7": "В рамках лимита запросов не удалось получить данные, достаточные для точного ответа.",
+    "G8": "Этот вопрос не связан с предыдущим отказом — уточните, пожалуйста, что именно вас интересует.",
+    "G9": "Не готов точно посчитать это по уже полученным данным — уточните вопрос.",
+    "G10": "Для ответа не нужны никакие номера карты/счёта/паспорта — уточните, что вы хотите узнать по выписке.",
+}
+_DEFAULT_REFUSAL_TEXT = "Не могу дать ответ на этот вопрос."
 
 # Высокосигнальные поля для CONCISE-ответа get_transactions (F2.4): агенту для
 # большинства вопросов нужны дата/сумма/мерчант/категория, а не полный дамп
@@ -204,7 +228,12 @@ class LangGraphAgent(Agent):
                 violations.extend(result.violations)
 
         if violations:
-            answer = "Не могу дать такой ответ: " + "; ".join(v.message for v in violations)
+            # Внутренние подробности (v.message) — только в лог, наружу клиенту
+            # уходит человекочитаемый отказ по guardrail_id, не технический текст.
+            for v in violations:
+                logger.warning("guardrail %s violated: %s", v.guardrail_id, v.message)
+            seen_ids = dict.fromkeys(v.guardrail_id for v in violations)
+            answer = " ".join(_REFUSAL_TEXT.get(gid, _DEFAULT_REFUSAL_TEXT) for gid in seen_ids)
         else:
             answer = draft_answer
 
@@ -246,6 +275,20 @@ class LangGraphAgent(Agent):
         args = state.get("pending_args") or {}
         response_format = args.get("response_format") or "CONCISE"
         filter_dict = args.get("filter") or {}
+
+        # G4 — та же проверка, что валидирует tool_calls постфактум в _finalize
+        # (guardrails.validate_tool_call), только здесь выполняется ДО вызова
+        # тула. Семантические ошибки (date_from > date_to, status+statuses
+        # вместе, поле не на своём месте и т.п.) не всегда ловит одна только
+        # pydantic-типизация ниже — без этой проверки такие вызовы either
+        # уходили в Tools с неверными аргументами, либо долетали до G4 в
+        # _finalize уже как жёсткий отказ пользователю без права на повтор.
+        # Здесь же это обычная исправимая ошибка (F2.3) в рамках бюджета.
+        arg_errors = validate_tool_call(tool, args)
+        if arg_errors:
+            return self._tool_error(
+                state, "; ".join(arg_errors) + ". Вызови тул снова с исправленными аргументами."
+            )
 
         try:
             filter_ = TransactionFilter.model_validate(filter_dict)
