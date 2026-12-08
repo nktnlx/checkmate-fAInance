@@ -71,7 +71,12 @@ export function sortAndLimit(rows: Transaction[], filter: TransactionFilter): Tr
       return av < bv ? -dir : dir;
     });
   }
-  if (filter.limit !== undefined) {
+  // filter.limit !== undefined истинно и для null (бэкенд всегда шлёт все поля
+  // TransactionFilter явно, неустановленные — как null, не отсутствующий ключ):
+  // result.slice(0, null) в JS трактует null как 0 — весь результат обрезался
+  // в пустой массив на КАЖДОМ get_transactions без явного limit. != null ловит
+  // и undefined, и null.
+  if (filter.limit != null) {
     result = result.slice(0, filter.limit);
   }
   return result;

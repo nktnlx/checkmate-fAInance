@@ -72,6 +72,21 @@ describe("sortAndLimit", () => {
     expect(desc[0].id).toBe("pending");
   });
 
+  // Живая находка: бэкенд всегда шлёт весь TransactionFilter явно — неустановленные
+  // поля как null, а не отсутствующий ключ (model_dump на pydantic-модели). Проверка
+  // `filter.limit !== undefined` истинна и для null — result.slice(0, null) в JS
+  // трактует null как 0, обрезая результат в пустой массив на КАЖДОМ get_transactions
+  // без явного limit (ровно так ломался "покажи список моих подписок").
+  it("limit: null (а не отсутствующее поле) не обрезает результат в пустой массив", () => {
+    const filter: TransactionFilter = {
+      label: "subscription",
+      category: null as unknown as undefined,
+      order_by: null as unknown as undefined,
+      limit: null as unknown as undefined,
+    };
+    expect(sortAndLimit(rows, filter)).toEqual(rows);
+  });
+
   // Регрессия на находку: "самая дорогая покупка" — это direction=expense (все
   // amount < 0) плюс order_by=amount. Числовое "desc" (по убыванию значения)
   // среди отрицательных чисел даёт число БЛИЖЕ К НУЛЮ первым — то есть самую
