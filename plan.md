@@ -129,9 +129,9 @@ base_branch: feature/agent
 integration_branch: wave/integration
 integration_head: 5b729f30e3a30a9a79dcb2140c0a4c0fa1c33bda
 W1: done
-W2: pending
+W2: running
 W3: pending
 P5a: done
-P5b: pending
+P5b: running
 P5c: pending
 ```
