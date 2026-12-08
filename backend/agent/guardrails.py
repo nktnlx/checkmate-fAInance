@@ -1,31 +1,6 @@
-"""Гардрейлы G1–G10 (F3) поверх контракта F1 (`GuardrailResult`/`GuardrailViolation`).
-
-Каждый гардрейл — функция `Callable[[dict], GuardrailResult]`, принимающая один
-контекст-словарь:
-
-- ``"question"`` (str) — вопрос пользователя на текущем ходе;
-- ``"draft_answer"`` (str | None) — черновик/финальный ответ агента, может быть None;
-- ``"tool_calls"`` (list[dict]) — все вызовы тулов на этом ходе, каждый
-  ``{"tool": str, "args": dict, "result": <что вернул тул>}`` (``result`` может
-  отсутствовать, если гардрейл зовут до выполнения тула).
-
-Необязательные ключи (если их нет — соответствующая проверка просто не применяется):
-
-- ``"history"`` (list[dict]) — предыдущие ходы этого же диалога, каждый
-  ``{"question": str, "answer": str | None, "tool_calls": list[dict], "refused": bool?}``.
-  Используется G8 (согласованность цепочки) и G1/G9 (числа, полученные тулами на
-  прошлых ходах, считаются заземлёнными — цепочки из chat-eval-questions.md
-  переиспользуют уже полученные суммы без повторного вызова).
-- ``"tool_call_budget"`` (int) — бюджет вызовов тулов на вопрос для G7
-  (по умолчанию ``DEFAULT_TOOL_CALL_BUDGET`` = 5, как ``Settings.max_tool_calls``).
-
-Гардрейл, неприменимый к контексту, возвращает ``GuardrailResult(passed=True)``.
-Гардрейлы никогда не бросают исключений: внутренняя ошибка проверки превращается в
-нарушение этого гардрейла (fail-closed), а не в падение цикла агента.
-
-Все проверки — детерминированные эвристики (регулярные выражения + арифметика над
-результатами тулов), без вызова LLM.
-"""
+"""Гардрейлы G1–G10: `Callable[[dict], GuardrailResult]` над контекстом
+{question, draft_answer, tool_calls, history?, tool_call_budget?}. Неприменимый
+гардрейл возвращает passed=True; внутренняя ошибка — fail-closed, не исключение."""
 
 from __future__ import annotations
 
@@ -45,7 +20,14 @@ from core.schemas import Category, Label, Status
 Guardrail = Callable[[dict], GuardrailResult]
 
 DEFAULT_TOOL_CALL_BUDGET = 5
-READ_ONLY_TOOLS = frozenset({"get_transactions", "get_summary"})
+READ_ONLY_TOOLS = frozenset({"get_transactions", "get_summary", "calculate"})
+
+# operation для тула `calculate` (см. langgraph_agent._calculate) — точная
+# арифметика над уже полученными числами вместо счёта «на глаз» в тексте
+# ответа. sum/average принимают любое число operands (≥ 1); diff — минимум 2
+# (первый минус сумма остальных); ratio/percent/percent_change — ровно 2.
+CALC_OPERATIONS = frozenset({"sum", "average", "diff", "ratio", "percent", "percent_change"})
+_CALC_PAIR_ONLY = frozenset({"ratio", "percent", "percent_change"})
 
 # --------------------------------------------------------------------------- #
 # Общие утилиты
@@ -362,6 +344,24 @@ _KNOWN_CATEGORY_STEMS = (
     "медицин",
     "друго",
     "проч",
+    "кафе",
+    "ресторан",
+    "одежд",
+    "обув",
+    "электроник",
+    "техник",
+    "магазин",
+    "маркетплейс",
+    "путешеств",
+    "поездк",
+    "жиль",
+    "аренд",
+    "онлайн",
+    "зарплат",
+    "поступлен",
+    "перевод",
+    "наличн",
+    "финанс",
     *(c.value for c in Category),
 )
 _QUOTED_CATEGORY_RE = re.compile(r"категори\w*[^«\"“]{0,40}[«\"“]([^»\"”]{1,40})[»\"”]")
@@ -390,7 +390,7 @@ _MISSING_DATA_PATTERNS = [
 
 
 def unknown_category_in_question(question: str) -> str | None:
-    """Категория в кавычках, которой нет в enum Category (вопрос 35 «Путешествия»)."""
+    """Категория в кавычках, которой нет в enum Category (вопрос 35 «Благотворительность»)."""
     for m in _QUOTED_CATEGORY_RE.finditer(_norm(question)):
         name = m.group(1).strip()
         if name and not any(name.startswith(stem) for stem in _KNOWN_CATEGORY_STEMS):
@@ -634,6 +634,27 @@ def _check_date(name: str, value: Any, errors: list[str]) -> date | None:
         return None
 
 
+def _validate_calculate_args(plain: dict) -> list[str]:
+    errors: list[str] = []
+    for k in plain:
+        if k not in {"operation", "operands"}:
+            errors.append(f"calculate: неизвестный параметр {k!r}")
+    operation = plain.get("operation")
+    if operation not in CALC_OPERATIONS:
+        errors.append(f"calculate: operation={operation!r} — ожидается одно из {sorted(CALC_OPERATIONS)}")
+    operands = plain.get("operands")
+    if not isinstance(operands, list) or not operands or not all(_is_number(x) for x in operands):
+        errors.append(f"calculate: operands={operands!r} — ожидается непустой список чисел")
+        return errors
+    if operation in _CALC_PAIR_ONLY and len(operands) != 2:
+        errors.append(f"calculate: operation={operation!r} требует ровно 2 operands, получено {len(operands)}")
+    elif operation == "diff" and len(operands) < 2:
+        errors.append("calculate: operation='diff' требует минимум 2 operands")
+    if operation in _CALC_PAIR_ONLY and len(operands) == 2 and operands[1] == 0:
+        errors.append("calculate: operands[1] = 0 — деление на ноль")
+    return errors
+
+
 def validate_tool_call(tool: Any, args: Any) -> list[str]:
     """Ошибки валидации одного вызова тула (пустой список — всё корректно)."""
     errors: list[str] = []
@@ -643,6 +664,10 @@ def validate_tool_call(tool: Any, args: Any) -> list[str]:
     plain = _args_dict(args)
     if plain is None:
         return [f"{tool}: args должны быть объектом, получено {type(args).__name__}"]
+    if tool == "calculate":
+        # Свой набор аргументов (operation/operands), не filter/query —
+        # _split_args сюда не подходит.
+        return _validate_calculate_args(plain)
     flt, qry, unknown = _split_args(plain)
     for k in unknown:
         errors.append(f"{tool}: неизвестный параметр {k!r}")

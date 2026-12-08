@@ -3,15 +3,15 @@ import logging
 import uuid
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import TypedDict
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import ValidationError
 
-from agent.guardrails import validate_tool_call
+from agent.guardrails import _CALC_PAIR_ONLY, CALC_OPERATIONS, validate_tool_call
 from agent.interfaces import (
     AgentSummaryResult,
     GuardrailResult,
@@ -20,7 +20,7 @@ from agent.interfaces import (
     Tools,
     TransactionFilter,
 )
-from core.llm import LLM, StructuredOutputError
+from core.llm import LLM, ToolCallArgumentsError
 from core.prompts import PromptReader
 from core.schemas import Transaction
 from core.settings import Settings
@@ -60,43 +60,131 @@ _DEFAULT_REFUSAL_TEXT = "Не могу дать ответ на этот воп�
 _CONCISE_TRANSACTION_FIELDS = ("date", "merchant", "amount", "category", "status")
 
 
-class _ToolDecision(BaseModel):
-    """Решение «вызвать тул за данными».
-
-    filter/query — произвольные dict, а не строгие TransactionFilter/SummaryQuery:
-    невалидные значения (категория не из enum, кривой формат даты и т.п.) не должны
-    ронять парсинг всего решения модели целиком (StructuredOutputError) — они
-    проверяются отдельно в tool-node и возвращаются модели как исправимая ошибка
-    (F2.3), а не как необработанное исключение.
-
-    response_format — DETAILED/CONCISE (F2.4): CONCISE отдаёт только
-    высокосигнальные поля, разумный выбор по умолчанию для экономии контекста.
-    """
-
-    type: Literal["tool"]
-    tool: Literal["get_transactions", "get_summary"]
-    filter: dict | None = None
-    query: dict | None = None
-    response_format: Literal["DETAILED", "CONCISE"] = "CONCISE"
+def _calculate(operation: str, operands: list[float]) -> float:
+    """Арифметика тула `calculate`; вызывается после validate_tool_call, без повторных проверок."""
+    if operation == "sum":
+        return sum(operands)
+    if operation == "average":
+        return sum(operands) / len(operands)
+    if operation == "diff":
+        return operands[0] - sum(operands[1:])
+    if operation == "ratio":
+        return operands[0] / operands[1]
+    if operation == "percent":
+        return operands[0] / operands[1] * 100
+    return abs(operands[0] - operands[1]) / operands[1] * 100  # percent_change
 
 
-class _AnswerDecision(BaseModel):
-    """Решение «ответить пользователю». answer обязателен и непуст — в отличие от
-    прежней all-optional-схемы (см. agent-implementation-issues.md, п.8) здесь
-    структурно нет способа передать решение без содержательного ответа."""
-
-    type: Literal["answer"]
-    answer: str = Field(min_length=1)
+_RESPONSE_FORMATS = ("DETAILED", "CONCISE")
+_DEFAULT_RESPONSE_FORMAT = "CONCISE"
 
 
-class _Decision(BaseModel):
-    """Решение модели на одном шаге цикла — размеченное объединение
-    _ToolDecision | _AnswerDecision по полю `type` (F2.1). В отличие от прежней
-    схемы с тремя независимыми Optional-полями («ни тул, ни ответ» было валидным
-    значением), здесь только две взаимоисключающие формы, и каждая обязывает к
-    своим полям — состояние «ничего не решено» структурно непредставимо."""
+def _strip_meta(schema: dict) -> dict:
+    """Убирает title/description pydantic-модели — не нужны модели, только структура полей."""
+    return {k: v for k, v in schema.items() if k not in ("title", "description", "$defs")}
 
-    decision: _ToolDecision | _AnswerDecision = Field(discriminator="type")
+
+def _build_tools_schema() -> list[dict]:
+    """JSON Schema тулов для LLM.complete_with_tools(tools=...): filter/query выводятся из
+    TransactionFilter/SummaryQuery, чтобы не дублировать руками; $defs подняты на корень
+    parameters — иначе $ref вида "#/$defs/Category" не резолвится."""
+    filter_schema = TransactionFilter.model_json_schema()
+    query_schema = SummaryQuery.model_json_schema()
+    defs = {**filter_schema.get("$defs", {}), **query_schema.get("$defs", {})}
+
+    response_format = {
+        "type": "string",
+        "enum": list(_RESPONSE_FORMATS),
+        "default": _DEFAULT_RESPONSE_FORMAT,
+        "description": (
+            "CONCISE — только ключевые поля (дата, мерчант, сумма, категория, статус / значения агрегата); "
+            "DETAILED — полные записи."
+        ),
+    }
+    filter_param = {
+        **_strip_meta(filter_schema),
+        "description": "Фильтр операций выписки; все поля необязательны, пустой объект — вся выписка.",
+    }
+
+    def with_defs(parameters: dict) -> dict:
+        return {**parameters, "$defs": defs} if defs else parameters
+
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": "get_transactions",
+                "description": "Список операций текущей выписки, отобранных по фильтру.",
+                "parameters": with_defs(
+                    {
+                        "type": "object",
+                        "properties": {"filter": filter_param, "response_format": response_format},
+                        "additionalProperties": False,
+                    }
+                ),
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "get_summary",
+                "description": "Агрегат (сумма или количество) по операциям выписки, отобранным по фильтру, "
+                "с необязательной группировкой.",
+                "parameters": with_defs(
+                    {
+                        "type": "object",
+                        "properties": {
+                            "filter": filter_param,
+                            "query": {
+                                **_strip_meta(query_schema),
+                                "description": "group_by — измерение группировки (none — один агрегат), "
+                                "metric — что считать.",
+                            },
+                            "response_format": response_format,
+                        },
+                        "additionalProperties": False,
+                    }
+                ),
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "calculate",
+                "description": "Точная арифметика над уже полученными числами: sum, average, "
+                "diff (первый минус остальные), ratio (a/b), percent (a/b*100), "
+                "percent_change (|a-b|/b*100).",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "operation": {"type": "string", "enum": sorted(CALC_OPERATIONS)},
+                        "operands": {
+                            "type": "array",
+                            "items": {"type": "number"},
+                            "minItems": 1,
+                            "description": f"Числа-операнды; для {sorted(_CALC_PAIR_ONLY)} — ровно два.",
+                        },
+                    },
+                    "required": ["operation", "operands"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+    ]
+
+
+_TOOLS_SCHEMA: list[dict] = _build_tools_schema()
+_TOOL_NAMES = frozenset(t["function"]["name"] for t in _TOOLS_SCHEMA)
+
+
+def _pending_args(tool: str, arguments: dict) -> dict:
+    """Аргументы tool_call → plain-dict для _tool_node; невалидный response_format → CONCISE."""
+    if tool == "calculate":
+        return {"operation": arguments.get("operation"), "operands": arguments.get("operands")}
+    response_format = arguments.get("response_format")
+    if response_format not in _RESPONSE_FORMATS:
+        response_format = _DEFAULT_RESPONSE_FORMAT
+    return {"filter": arguments.get("filter"), "query": arguments.get("query"), "response_format": response_format}
 
 
 class _GraphState(TypedDict, total=False):
@@ -108,6 +196,9 @@ class _GraphState(TypedDict, total=False):
     tool_calls: list[dict]
     pending_tool: str | None
     pending_args: dict | None
+    # id нативного tool_call, которым ответ тула (role="tool") привязывается к
+    # assistant-сообщению с tool_calls в history (формат OpenAI chat API).
+    pending_tool_call_id: str | None
     answer: str | None
     # Гардрейл-ориентированная история хода (не путать с history выше — это
     # LLM-транскрипт для промпта): по ходу на вопрос, {question, answer,
@@ -121,26 +212,9 @@ class _GraphState(TypedDict, total=False):
 
 class LangGraphAgent(Agent):
     """Цикл агента: LLM выбирает тул → tool-node вызывает Tools → LLM формулирует ответ.
-
-    Граф — llm-node → tool-node, зацикленный до финального ответа или до
-    settings.max_tool_calls. Тулы client-side (см. docs/conventions.md «Доступ
-    агента к IndexedDB»): tool-node вызывает Tools.get_transactions/get_summary,
-    которые внутри дёргают interrupt() — граф приостанавливается, состояние несёт
-    checkpointer под thread_id, resume — Command(resume=...).
-
-    checkpointer — внешняя зависимость, не создаётся внутри класса: в проде это
-    AsyncRedisSaver с TTL (многопользовательский бэкенд, тред живёт скользящее
-    окно settings.thread_ttl_seconds, а не вечно в памяти процесса) — его нужно
-    асинхронно поднять (asetup()) один раз при старте приложения, см.
-    app/main.py. По умолчанию (в т.ч. во всех тестах этого модуля) —
-    MemorySaver(), самодостаточный и синхронный, без внешних сервисов.
-
-    guardrails — список проверок, прогоняемых перед финальным ответом (F3,
-    реализация G1-G10 — вне скоупа этого модуля). Если не передан явно, лениво
-    подгружается ALL_GUARDRAILS из agent.guardrails — но только в рантайме
-    конструктора, а не при импорте модуля, чтобы тесты этого модуля не зависели
-    от существования agent/guardrails.py.
-    """
+    Тулы client-side (см. docs/conventions.md «Доступ агента к IndexedDB») — tool-node
+    дёргает interrupt(), resume — Command(resume=...). guardrails по умолчанию лениво
+    подгружаются из agent.guardrails в рантайме конструктора, а не при импорте модуля."""
 
     def __init__(
         self,
@@ -170,12 +244,7 @@ class LangGraphAgent(Agent):
         return builder.compile(checkpointer=checkpointer)
 
     def _budget_notice(self, rounds: int) -> dict:
-        """Явное (не молчаливое) сообщение модели об оставшемся бюджете вызовов
-        тулов (F2.2) — особенно явное, когда до исчерпания остаётся последний
-        вызов. Ephemeral: добавляется только в сообщения, уходящие модели на этом
-        шаге, не сохраняется в персистентной `history` — чтобы не раздувать
-        контекст на каждом раунде одним и тем же текстом (ср. agent-implementation-
-        issues.md, п.2)."""
+        """Сообщение модели об оставшемся бюджете тулов; ephemeral — не сохраняется в history."""
 
         remaining = self._settings.max_tool_calls - rounds
         text = (
@@ -209,36 +278,81 @@ class LangGraphAgent(Agent):
         messages = state["history"] + [self._budget_notice(rounds)]
 
         try:
-            decision = await self._llm.complete(messages, response_format=_Decision)
-        except StructuredOutputError as e:
-            # Модель ответила обычным текстом вместо JSON по схеме (отказ,
-            # уточняющий вопрос и т.п.) — отдаём этот текст пользователю как есть,
-            # а не роняем запрос необработанным исключением.
-            return self._finalize(state, state["history"], e.raw_content)
+            result = await self._llm.complete_with_tools(messages, tools=_TOOLS_SCHEMA)
+        except ToolCallArgumentsError as e:
+            # Провайдер вызвал тул, но arguments — не валидный JSON. Выбран
+            # повтор в рамках бюджета (как _tool_error для невалидных
+            # аргументов), а не отказ: ошибка исправимая, модель обычно
+            # повторяет вызов корректно. Раунд бюджета списывается, поэтому
+            # повторы не могут зациклиться за пределы max_tool_calls.
+            return await self._retry_llm(
+                state,
+                {"role": "user", "content": f"Ошибка вызова тула {e.tool_name}: arguments не являются валидным JSON."},
+            )
 
-        choice = decision.decision
+        if result.tool_call is None:
+            # Тул не нужен — провайдер сразу ответил текстом (прежний _AnswerDecision).
+            return self._finalize(state, state["history"], result.text or "")
 
-        if isinstance(choice, _ToolDecision):
-            history = state["history"] + [{"role": "assistant", "content": decision.model_dump_json()}]
-            args = {"filter": choice.filter, "query": choice.query, "response_format": choice.response_format}
-            return {"history": history, "pending_tool": choice.tool, "pending_args": args}
+        call = result.tool_call
+        call_id = f"call_{uuid.uuid4().hex[:12]}"
+        # Assistant-сообщение с tool_calls в формате OpenAI chat API — на него
+        # ответ тула ссылается role="tool" + tool_call_id (см. _tool_message).
+        assistant_turn = {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": call_id,
+                    "type": "function",
+                    "function": {"name": call.name, "arguments": json.dumps(call.arguments, ensure_ascii=False)},
+                }
+            ],
+        }
+        history = state["history"] + [assistant_turn]
 
-        return self._finalize(state, state["history"], choice.answer)
+        if call.name not in _TOOL_NAMES:
+            # Раньше Literal в _ToolDecision не пропускал неизвестный тул; здесь
+            # это исправимая ошибка в рамках бюджета (validate_tool_call
+            # неизвестные тулы не валидирует, а _tool_node обработал бы его как
+            # get_summary).
+            return await self._retry_llm(
+                {**state, "history": history},
+                self._tool_message(
+                    call_id,
+                    f"Ошибка вызова тула: неизвестный тул {call.name!r}, доступны {sorted(_TOOL_NAMES)}.",
+                ),
+            )
+
+        return {
+            "history": history,
+            "pending_tool": call.name,
+            "pending_args": _pending_args(call.name, call.arguments),
+            "pending_tool_call_id": call_id,
+        }
+
+    async def _retry_llm(self, state: _GraphState, error_message: dict) -> dict:
+        """Исправимая ошибка на шаге LLM: списываем раунд бюджета и повторяем шаг."""
+        retry_state = {
+            **state,
+            "history": state["history"] + [error_message],
+            "rounds": state["rounds"] + 1,
+            "pending_tool": None,
+        }
+        update = await self._llm_node(retry_state)
+        return {"history": retry_state["history"], "rounds": retry_state["rounds"], "pending_tool": None, **update}
+
+    @staticmethod
+    def _tool_message(tool_call_id: str | None, content: str) -> dict:
+        """Ответ тула для LLM-транскрипта: role="tool" с tool_call_id нативного вызова."""
+        if tool_call_id:
+            return {"role": "tool", "tool_call_id": tool_call_id, "content": content}
+        return {"role": "user", "content": content}
 
     def _finalize(self, state: _GraphState, history: list[dict], draft_answer: str) -> dict:
-        """Прогоняет все зарегистрированные гардрейлы перед тем, как отдать
-        финальный ответ пользователю. Контекст собирается из текущего состояния
-        хода: вопрос этого диалога, черновик ответа, все вызовы тулов (успешные)
-        этого диалога. Если хоть один гардрейл не прошёл — черновик не
-        возвращается как есть, вместо него — отказ/исправленный ответ,
-        отражающий нарушение.
-
-        В history (ещё без черновика/финального ответа этого хода) дописывается
-        именно финальный ответ — тот же текст, что увидел пользователь, а не
-        сырой JSON решения модели и не черновик, который гардрейл мог заменить.
-        Важно для многоходового диалога (тот же thread_id на новом вопросе,
-        см. ask()): модель должна «помнить» то же, что реально было отвечено, а
-        не внутреннее представление решения или отменённый гардрейлом черновик."""
+        """Прогоняет гардрейлы перед ответом; при нарушении — отказ вместо черновика.
+        В history пишется именно финальный ответ (не черновик), чтобы модель
+        в следующем ходу «помнила» то же, что видел пользователь."""
 
         context = {
             "question": state.get("question", ""),
@@ -302,19 +416,16 @@ class LangGraphAgent(Agent):
         return result.model_dump_json()
 
     def _tool_error(self, state: _GraphState, message: str) -> dict:
-        """Ошибка валидации аргументов тула — не падаем необработанным
-        исключением (F2.3, AC1), а возвращаем модели понятную, исправимую ошибку
-        и считаем попытку раундом бюджета (чтобы ошибочные повторы не могли
-        зациклиться за пределы max_tool_calls)."""
+        """Ошибка валидации аргументов тула — исправимая, списывает раунд бюджета."""
 
-        history = state["history"] + [{"role": "user", "content": f"Ошибка вызова тула: {message}"}]
-        return {"history": history, "rounds": state["rounds"] + 1, "pending_tool": None}
+        history = state["history"] + [
+            self._tool_message(state.get("pending_tool_call_id"), f"Ошибка вызова тула: {message}")
+        ]
+        return {"history": history, "rounds": state["rounds"] + 1, "pending_tool": None, "pending_tool_call_id": None}
 
     async def _tool_node(self, state: _GraphState) -> dict:
         tool = state["pending_tool"]
         args = state.get("pending_args") or {}
-        response_format = args.get("response_format") or "CONCISE"
-        filter_dict = args.get("filter") or {}
 
         # G4 — та же проверка, что валидирует tool_calls постфактум в _finalize
         # (guardrails.validate_tool_call), только здесь выполняется ДО вызова
@@ -329,6 +440,28 @@ class LangGraphAgent(Agent):
             return self._tool_error(
                 state, "; ".join(arg_errors) + ". Вызови тул снова с исправленными аргументами."
             )
+
+        if tool == "calculate":
+            # Чистая арифметика над уже полученными числами — не ходит в
+            # Tools/IndexAnalytics (это не данные выписки), поэтому не нуждается
+            # ни в TransactionFilter, ни в interrupt(): считается синхронно
+            # прямо здесь. arg_errors выше уже проверил operation/operands, так
+            # что _calculate доверяет входу без повторной защитной проверки.
+            result = _calculate(args["operation"], args["operands"])
+            tool_calls = state.get("tool_calls", []) + [{"tool": tool, "args": args, "result": result}]
+            history = state["history"] + [
+                self._tool_message(state.get("pending_tool_call_id"), f"Результат тула: {result}")
+            ]
+            return {
+                "history": history,
+                "rounds": state["rounds"] + 1,
+                "pending_tool": None,
+                "pending_tool_call_id": None,
+                "tool_calls": tool_calls,
+            }
+
+        response_format = args.get("response_format") or "CONCISE"
+        filter_dict = args.get("filter") or {}
 
         try:
             filter_ = TransactionFilter.model_validate(filter_dict)
@@ -356,8 +489,16 @@ class LangGraphAgent(Agent):
             content = self._render_summary(summary, response_format)
 
         tool_calls = state.get("tool_calls", []) + [{"tool": tool, "args": args, "result": content}]
-        history = state["history"] + [{"role": "user", "content": f"Результат тула: {content}"}]
-        return {"history": history, "rounds": state["rounds"] + 1, "pending_tool": None, "tool_calls": tool_calls}
+        history = state["history"] + [
+            self._tool_message(state.get("pending_tool_call_id"), f"Результат тула: {content}")
+        ]
+        return {
+            "history": history,
+            "rounds": state["rounds"] + 1,
+            "pending_tool": None,
+            "pending_tool_call_id": None,
+            "tool_calls": tool_calls,
+        }
 
     async def ask(
         self, question: str, thread_id: str | None = None, tool_result: dict | None = None

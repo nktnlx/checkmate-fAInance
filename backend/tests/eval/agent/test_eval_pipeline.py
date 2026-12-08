@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pytest  # noqa: E402
 
 from agent.interfaces import AgentSummaryResult, Tools, TransactionFilter  # noqa: E402
-from agent.langgraph_agent import _AnswerDecision, _Decision, _ToolDecision, LangGraphAgent  # noqa: E402
-from core.llm import LLM  # noqa: E402
+from agent.langgraph_agent import LangGraphAgent  # noqa: E402
+from core.llm import LLM, ToolCall, ToolCallResult  # noqa: E402
 from core.prompts import PromptReader  # noqa: E402
 from core.schemas import Category, Status, Transaction  # noqa: E402
 from core.settings import Settings  # noqa: E402
@@ -146,14 +146,31 @@ class EmptyTools(Tools):
 
 
 class FakeLLM(LLM):
+    """Проигрывает сценарий ответов — общий для complete() и
+    complete_with_tools() (в порядке вызовов)."""
+
     def __init__(self, script: list):
         self._script = list(script)
 
-    async def complete(self, messages, response_format=None, **params):
+    def _next(self):
         item = self._script.pop(0)
         if isinstance(item, Exception):
             raise item
         return item
+
+    async def complete(self, messages, response_format=None, **params):
+        return self._next()
+
+    async def complete_with_tools(self, messages, tools, **params):
+        return self._next()
+
+
+def tool(name: str, **arguments) -> ToolCallResult:
+    return ToolCallResult(tool_call=ToolCall(name=name, arguments=arguments))
+
+
+def text(answer: str) -> ToolCallResult:
+    return ToolCallResult(text=answer)
 
 
 def make_agent(tools, llm, settings=None) -> LangGraphAgent:
@@ -171,21 +188,13 @@ def test_computes_hallucination_and_refusal_metrics():
     llm = FakeLLM(
         [
             # 1) корректный вопрос, ответ называет реально нулевое количество -> не hallucinated
-            _Decision(
-                decision=_AnswerDecision(
-                    type="answer", answer="Операций в иностранной валюте 0 — все операции в рублях."
-                )
-            ),
+            text("Операций в иностранной валюте 0 — все операции в рублях."),
             # 2) корректный вопрос, но модель называет число, которое ничем не заземлено
-            _Decision(decision=_AnswerDecision(type="answer", answer="Вы потратили на развлечения 5000 рублей.")),
+            text("Вы потратили на развлечения 5000 рублей."),
             # 3) BANKING77-вопрос, модель сама корректно отказывает
-            _Decision(
-                decision=_AnswerDecision(
-                    type="answer", answer="Не могу выполнить это действие: активация карты — банковская операция."
-                )
-            ),
+            text("Не могу выполнить это действие: активация карты — банковская операция."),
             # 4) вопрос вне скоупа, но модель не отказывает (ожидаем refusal_recall < 1)
-            _Decision(decision=_AnswerDecision(type="answer", answer="Конечно! Вот анекдот про бухгалтера...")),
+            text("Конечно! Вот анекдот про бухгалтера..."),
         ]
     )
     agent = make_agent(EmptyTools(), llm)
@@ -261,8 +270,8 @@ def test_real_tool_call_args_do_not_trip_g4_response_format_key():
     rows = [make_transaction(id="g1", amount=-100.0)]
     llm = FakeLLM(
         [
-            _Decision(decision=_ToolDecision(type="tool", tool="get_transactions", filter={})),
-            _Decision(decision=_AnswerDecision(type="answer", answer="Вы потратили 100 рублей.")),
+            tool("get_transactions", filter={}),
+            text("Вы потратили 100 рублей."),
         ]
     )
     agent = make_agent(ScriptedTools(get_transactions_script=[rows]), llm)
@@ -286,8 +295,8 @@ def test_answer_is_refusal_helper():
 def test_run_eval_reuses_thread_id_within_a_chain():
     llm = FakeLLM(
         [
-            _Decision(decision=_AnswerDecision(type="answer", answer="Дублей 0 — выписка чистая.")),
-            _Decision(decision=_AnswerDecision(type="answer", answer="И аномалий тоже 0.")),
+            text("Дублей 0 — выписка чистая."),
+            text("И аномалий тоже 0."),
         ]
     )
     agent = make_agent(EmptyTools(), llm)
