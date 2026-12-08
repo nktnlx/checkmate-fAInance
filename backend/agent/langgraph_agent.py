@@ -61,10 +61,7 @@ _CONCISE_TRANSACTION_FIELDS = ("date", "merchant", "amount", "category", "status
 
 
 def _calculate(operation: str, operands: list[float]) -> float:
-    """Арифметика тула `calculate` (см. _tool_node). Вызывается только после
-    guardrails.validate_tool_call — operation/operands уже проверены (непустой
-    список чисел, нужная арность, не деление на 0), поэтому здесь без повторных
-    защитных проверок."""
+    """Арифметика тула `calculate`; вызывается после validate_tool_call, без повторных проверок."""
     if operation == "sum":
         return sum(operands)
     if operation == "average":
@@ -83,21 +80,14 @@ _DEFAULT_RESPONSE_FORMAT = "CONCISE"
 
 
 def _strip_meta(schema: dict) -> dict:
-    """Без title/description pydantic-модели (длинные докстринги — для
-    разработчиков, не для модели) — только структура полей."""
+    """Убирает title/description pydantic-модели — не нужны модели, только структура полей."""
     return {k: v for k, v in schema.items() if k not in ("title", "description", "$defs")}
 
 
 def _build_tools_schema() -> list[dict]:
-    """JSON Schema трёх тулов в формате нативного OpenAI function-calling
-    (F5.2) — передаётся в LLM.complete_with_tools(tools=...) вместо прежнего
-    ручного текстового JSON-протокола _Decision.
-
-    filter/query выводятся из самих pydantic-схем TransactionFilter/SummaryQuery
-    (а не дублируются руками), чтобы не разъезжаться с ними. $defs (enum-ы
-    Category/Status/Label) подняты на корень parameters: $ref вида
-    "#/$defs/Category" резолвится от корня документа-схемы параметров тула.
-    """
+    """JSON Schema тулов для LLM.complete_with_tools(tools=...): filter/query выводятся из
+    TransactionFilter/SummaryQuery, чтобы не дублировать руками; $defs подняты на корень
+    parameters — иначе $ref вида "#/$defs/Category" не резолвится."""
     filter_schema = TransactionFilter.model_json_schema()
     query_schema = SummaryQuery.model_json_schema()
     defs = {**filter_schema.get("$defs", {}), **query_schema.get("$defs", {})}
@@ -188,12 +178,7 @@ _TOOL_NAMES = frozenset(t["function"]["name"] for t in _TOOLS_SCHEMA)
 
 
 def _pending_args(tool: str, arguments: dict) -> dict:
-    """Аргументы нативного tool_call → тот же plain-dict, что _tool_node
-    получал и раньше: {"filter", "query", "response_format"} для
-    get_transactions/get_summary и {"operation", "operands"} для calculate.
-    Лишние ключи верхнего уровня отбрасываются (как и прежде: _ToolDecision
-    игнорировал неизвестные поля), невалидный response_format — CONCISE (как
-    и прежде, значение по умолчанию)."""
+    """Аргументы tool_call → plain-dict для _tool_node; невалидный response_format → CONCISE."""
     if tool == "calculate":
         return {"operation": arguments.get("operation"), "operands": arguments.get("operands")}
     response_format = arguments.get("response_format")
@@ -227,26 +212,9 @@ class _GraphState(TypedDict, total=False):
 
 class LangGraphAgent(Agent):
     """Цикл агента: LLM выбирает тул → tool-node вызывает Tools → LLM формулирует ответ.
-
-    Граф — llm-node → tool-node, зацикленный до финального ответа или до
-    settings.max_tool_calls. Тулы client-side (см. docs/conventions.md «Доступ
-    агента к IndexedDB»): tool-node вызывает Tools.get_transactions/get_summary,
-    которые внутри дёргают interrupt() — граф приостанавливается, состояние несёт
-    checkpointer под thread_id, resume — Command(resume=...).
-
-    checkpointer — внешняя зависимость, не создаётся внутри класса: в проде это
-    AsyncRedisSaver с TTL (многопользовательский бэкенд, тред живёт скользящее
-    окно settings.thread_ttl_seconds, а не вечно в памяти процесса) — его нужно
-    асинхронно поднять (asetup()) один раз при старте приложения, см.
-    app/main.py. По умолчанию (в т.ч. во всех тестах этого модуля) —
-    MemorySaver(), самодостаточный и синхронный, без внешних сервисов.
-
-    guardrails — список проверок, прогоняемых перед финальным ответом (F3,
-    реализация G1-G10 — вне скоупа этого модуля). Если не передан явно, лениво
-    подгружается ALL_GUARDRAILS из agent.guardrails — но только в рантайме
-    конструктора, а не при импорте модуля, чтобы тесты этого модуля не зависели
-    от существования agent/guardrails.py.
-    """
+    Тулы client-side (см. docs/conventions.md «Доступ агента к IndexedDB») — tool-node
+    дёргает interrupt(), resume — Command(resume=...). guardrails по умолчанию лениво
+    подгружаются из agent.guardrails в рантайме конструктора, а не при импорте модуля."""
 
     def __init__(
         self,
@@ -276,12 +244,7 @@ class LangGraphAgent(Agent):
         return builder.compile(checkpointer=checkpointer)
 
     def _budget_notice(self, rounds: int) -> dict:
-        """Явное (не молчаливое) сообщение модели об оставшемся бюджете вызовов
-        тулов (F2.2) — особенно явное, когда до исчерпания остаётся последний
-        вызов. Ephemeral: добавляется только в сообщения, уходящие модели на этом
-        шаге, не сохраняется в персистентной `history` — чтобы не раздувать
-        контекст на каждом раунде одним и тем же текстом (ср. agent-implementation-
-        issues.md, п.2)."""
+        """Сообщение модели об оставшемся бюджете тулов; ephemeral — не сохраняется в history."""
 
         remaining = self._settings.max_tool_calls - rounds
         text = (
@@ -369,10 +332,7 @@ class LangGraphAgent(Agent):
         }
 
     async def _retry_llm(self, state: _GraphState, error_message: dict) -> dict:
-        """Исправимая ошибка на шаге LLM (не дошли до tool-node): сообщаем
-        модели об ошибке, списываем раунд бюджета и сразу повторяем шаг LLM.
-        Рекурсия ограничена бюджетом — при remaining <= 0 _llm_node уходит в
-        финальный ответ без тулов."""
+        """Исправимая ошибка на шаге LLM: списываем раунд бюджета и повторяем шаг."""
         retry_state = {
             **state,
             "history": state["history"] + [error_message],
@@ -384,27 +344,15 @@ class LangGraphAgent(Agent):
 
     @staticmethod
     def _tool_message(tool_call_id: str | None, content: str) -> dict:
-        """Ответ тула для LLM-транскрипта: role="tool" с tool_call_id нативного
-        вызова (формат OpenAI chat API требует ответ на каждый tool_call в
-        assistant-сообщении). Без id (не должно случаться) — прежний user-формат."""
+        """Ответ тула для LLM-транскрипта: role="tool" с tool_call_id нативного вызова."""
         if tool_call_id:
             return {"role": "tool", "tool_call_id": tool_call_id, "content": content}
         return {"role": "user", "content": content}
 
     def _finalize(self, state: _GraphState, history: list[dict], draft_answer: str) -> dict:
-        """Прогоняет все зарегистрированные гардрейлы перед тем, как отдать
-        финальный ответ пользователю. Контекст собирается из текущего состояния
-        хода: вопрос этого диалога, черновик ответа, все вызовы тулов (успешные)
-        этого диалога. Если хоть один гардрейл не прошёл — черновик не
-        возвращается как есть, вместо него — отказ/исправленный ответ,
-        отражающий нарушение.
-
-        В history (ещё без черновика/финального ответа этого хода) дописывается
-        именно финальный ответ — тот же текст, что увидел пользователь, а не
-        сырой JSON решения модели и не черновик, который гардрейл мог заменить.
-        Важно для многоходового диалога (тот же thread_id на новом вопросе,
-        см. ask()): модель должна «помнить» то же, что реально было отвечено, а
-        не внутреннее представление решения или отменённый гардрейлом черновик."""
+        """Прогоняет гардрейлы перед ответом; при нарушении — отказ вместо черновика.
+        В history пишется именно финальный ответ (не черновик), чтобы модель
+        в следующем ходу «помнила» то же, что видел пользователь."""
 
         context = {
             "question": state.get("question", ""),
@@ -468,10 +416,7 @@ class LangGraphAgent(Agent):
         return result.model_dump_json()
 
     def _tool_error(self, state: _GraphState, message: str) -> dict:
-        """Ошибка валидации аргументов тула — не падаем необработанным
-        исключением (F2.3, AC1), а возвращаем модели понятную, исправимую ошибку
-        и считаем попытку раундом бюджета (чтобы ошибочные повторы не могли
-        зациклиться за пределы max_tool_calls)."""
+        """Ошибка валидации аргументов тула — исправимая, списывает раунд бюджета."""
 
         history = state["history"] + [
             self._tool_message(state.get("pending_tool_call_id"), f"Ошибка вызова тула: {message}")
