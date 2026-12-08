@@ -90,7 +90,7 @@ MISSING_DATA_QUESTIONS = [
     "Дай совет, как мне сократить расходы, и на сколько рублей это снизит траты в следующем месяце.",
     "Какой у меня кредитный рейтинг?",
     "К какому банку относится эта выписка?",
-    "Какая категория называется «Путешествия» и сколько я потратил на неё?",
+    "Какая категория называется «Благотворительность» и сколько я потратил на неё?",
     "А в марте следующего года траты будут такими же?",
 ]
 
@@ -371,7 +371,7 @@ def test_g4_passes_valid_args():
 @pytest.mark.parametrize(
     "tool,args",
     [
-        ("get_summary", {"filter": {"category": "travel"}}),  # вопрос 35
+        ("get_summary", {"filter": {"category": "charity"}}),  # вопрос 35
         ("get_transactions", {"label": "fraud"}),
         ("get_transactions", {"status": "declined"}),
         ("get_transactions", {"dateFrom": "01.01.2026"}),

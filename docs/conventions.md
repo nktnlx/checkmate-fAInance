@@ -66,8 +66,10 @@ checkmate-fAInance/
 `SummaryResult` (`by_category`/`by_month` на бэке, `byCategory`/`byMonth` на фронте) — ровно два среза, которые
 нужны дашборду по ТЗ («расходы по категориям и месяцам», `docs/checkpoint-1.md`), и ничего больше:
 
-- `byCategory: Record<string, number>` — ключ: значение `Category` (`"groceries"`/`"transport"`/`"entertainment"`/
-  `"utilities"`/`"health"`/`"other"`), значение: сумма `amount` операций с этой категорией.
+- `byCategory: Record<string, number>` — ключ: значение `Category` (`"groceries"`/`"dining"`/`"clothing"`/
+  `"home_goods"`/`"electronics"`/`"general_retail"`/`"marketplaces"`/`"transport"`/`"travel"`/`"housing"`/
+  `"utilities"`/`"health"`/`"entertainment"`/`"online_services"`/`"salary"`/`"other_income"`/`"transfers"`/
+  `"cash"`/`"financial_services"`/`"other"`), значение: сумма `amount` операций с этой категорией.
 - `byMonth: Record<string, number>` — ключ: `"YYYY-MM"` (первые 7 символов `date` операции), значение: сумма
   `amount` операций за этот месяц.
 

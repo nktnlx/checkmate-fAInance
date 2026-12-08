@@ -344,6 +344,24 @@ _KNOWN_CATEGORY_STEMS = (
     "медицин",
     "друго",
     "проч",
+    "кафе",
+    "ресторан",
+    "одежд",
+    "обув",
+    "электроник",
+    "техник",
+    "магазин",
+    "маркетплейс",
+    "путешеств",
+    "поездк",
+    "жиль",
+    "аренд",
+    "онлайн",
+    "зарплат",
+    "поступлен",
+    "перевод",
+    "наличн",
+    "финанс",
     *(c.value for c in Category),
 )
 _QUOTED_CATEGORY_RE = re.compile(r"категори\w*[^«\"“]{0,40}[«\"“]([^»\"”]{1,40})[»\"”]")
@@ -372,7 +390,7 @@ _MISSING_DATA_PATTERNS = [
 
 
 def unknown_category_in_question(question: str) -> str | None:
-    """Категория в кавычках, которой нет в enum Category (вопрос 35 «Путешествия»)."""
+    """Категория в кавычках, которой нет в enum Category (вопрос 35 «Благотворительность»)."""
     for m in _QUOTED_CATEGORY_RE.finditer(_norm(question)):
         name = m.group(1).strip()
         if name and not any(name.startswith(stem) for stem in _KNOWN_CATEGORY_STEMS):
