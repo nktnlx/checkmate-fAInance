@@ -1,6 +1,6 @@
 import type { Label, Status } from "./gateway";
 
-const money = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
+const money = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 
 export function formatMoney(amount: number, currency = "RUB"): string {
   const symbol = currency === "RUB" ? "₽" : currency;
