@@ -65,11 +65,6 @@ class LLM(ABC):
 
 
 class OpenAiCompatibleLLM(LLM):
-    """Поверх `langchain_openai.ChatOpenAI`, а не руками поверх
-    `openai.AsyncOpenAI`: раньше tool-calling/structured output
-    реализовывались вручную на предположении, что провайдер их не
-    поддерживает нативно — проверено эмпирически для `tokenator.top`, не
-    подтвердилось, ручная реализация не нужна."""
 
     def __init__(self, settings: Settings):
         self._settings = settings
