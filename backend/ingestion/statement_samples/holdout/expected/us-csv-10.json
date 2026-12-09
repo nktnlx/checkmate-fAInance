@@ -1,0 +1,97 @@
+{
+  "currency": "USD",
+  "opening": "15613.00",
+  "closing_reported": "18725.58",
+  "income": "3801.46",
+  "expense": "688.88",
+  "period": [
+    "2026-10-01",
+    "2026-10-06"
+  ],
+  "operations": [
+    {
+      "date": "2026-10-01",
+      "description": "UNITED AIRLINES TICKET 601308",
+      "account_amount": "-193.11",
+      "balance_after": "15419.89",
+      "category_expected": "travel"
+    },
+    {
+      "date": "2026-10-01",
+      "description": "DIRECT DEP NIMBUS PAYROLL",
+      "account_amount": "1343.64",
+      "balance_after": "16763.53",
+      "category_expected": "salary"
+    },
+    {
+      "date": "2026-10-02",
+      "description": "CARD PURCHASE POS 00421",
+      "account_amount": "-56.89",
+      "balance_after": "16706.64",
+      "category_expected": "other"
+    },
+    {
+      "date": "2026-10-02",
+      "description": "SAM'S CLUB #8630",
+      "account_amount": "-111.35",
+      "balance_after": "16595.29",
+      "category_expected": "general_retail"
+    },
+    {
+      "date": "2026-10-03",
+      "description": "DOWNTOWN DENTAL CLINIC 1144",
+      "account_amount": "-122.69",
+      "balance_after": "16472.60",
+      "category_expected": "health"
+    },
+    {
+      "date": "2026-10-03",
+      "description": "ATM CASH DEPOSIT WILLOW 02318",
+      "account_amount": "599.86",
+      "balance_after": "17072.46",
+      "category_expected": "cash"
+    },
+    {
+      "date": "2026-10-04",
+      "description": "UNIQLO USA 01831",
+      "account_amount": "-58.12",
+      "balance_after": "17014.34",
+      "category_expected": "clothing"
+    },
+    {
+      "date": "2026-10-04",
+      "description": "HAMPTON INN AND SUITES 0463",
+      "account_amount": "-85.03",
+      "balance_after": "16929.31",
+      "category_expected": "travel"
+    },
+    {
+      "date": "2026-10-05",
+      "description": "PAYROLL BRIGHTWORKS LLC",
+      "account_amount": "1740.05",
+      "balance_after": "18669.36",
+      "category_expected": "salary"
+    },
+    {
+      "date": "2026-10-05",
+      "description": "ACH CREDIT",
+      "account_amount": "61.93",
+      "balance_after": "18731.29",
+      "category_expected": "other"
+    },
+    {
+      "date": "2026-10-06",
+      "description": "AMZN MKTP US REFUND 0284",
+      "account_amount": "55.98",
+      "balance_after": "18787.27",
+      "category_expected": "marketplaces"
+    },
+    {
+      "date": "2026-10-06",
+      "description": "CINEMARK THEATRES 0642",
+      "account_amount": "-61.69",
+      "balance_after": "18725.58",
+      "category_expected": "entertainment"
+    }
+  ]
+}

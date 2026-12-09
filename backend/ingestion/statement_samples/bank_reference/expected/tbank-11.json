@@ -1,0 +1,75 @@
+{
+  "pages": 2,
+  "currency": "RUB",
+  "opening": "79880.31",
+  "income": "142441.40",
+  "expenses": "12581.11",
+  "closing": "209740.60",
+  "operations": [
+    {
+      "operation_date": "2025-11-03",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-11-06",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-763.03"
+    },
+    {
+      "operation_date": "2025-11-08",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS",
+      "account_amount": "-745.24"
+    },
+    {
+      "operation_date": "2025-11-09",
+      "description": "CHIZHIK 051 ROSTOV RUS",
+      "account_amount": "-2686.88"
+    },
+    {
+      "operation_date": "2025-11-11",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-11-15",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS",
+      "account_amount": "-1059.17"
+    },
+    {
+      "operation_date": "2025-11-17",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-2003"
+    },
+    {
+      "operation_date": "2025-11-20",
+      "description": "METRO KAZAN TERMINAL 016 RUS",
+      "account_amount": "-46.3"
+    },
+    {
+      "operation_date": "2025-11-22",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS",
+      "account_amount": "-319.41"
+    },
+    {
+      "operation_date": "2025-11-24",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2025-12-03",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-12-11",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-12-13",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS",
+      "account_amount": "-1060.08"
+    }
+  ]
+}

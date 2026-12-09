@@ -1,0 +1,110 @@
+{
+  "pages": 2,
+  "currency": "RUB",
+  "opening": "95091.31",
+  "income": "155941.40",
+  "expenses": "25630.67",
+  "closing": "225402.04",
+  "operations": [
+    {
+      "operation_date": "2025-04-14",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-04-23",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "-4964.9"
+    },
+    {
+      "operation_date": "2025-04-22",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-04-25",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS",
+      "account_amount": "-743.25"
+    },
+    {
+      "operation_date": "2025-04-26",
+      "description": "CHIZHIK 051 ROSTOV RUS",
+      "account_amount": "-1606.13"
+    },
+    {
+      "operation_date": "2025-04-27",
+      "description": "TRANSPORT*METRO NIZHNIY NOVGOROD RUS",
+      "account_amount": "-45.24"
+    },
+    {
+      "operation_date": "2025-04-28",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-3036"
+    },
+    {
+      "operation_date": "2025-05-02",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-846.67"
+    },
+    {
+      "operation_date": "2025-05-05",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2025-05-06",
+      "description": "DOM.RU LICHNIY KABINET RUS",
+      "account_amount": "-739.44"
+    },
+    {
+      "operation_date": "2025-05-14",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-05-22",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-05-24",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS",
+      "account_amount": "-464.89"
+    },
+    {
+      "operation_date": "2025-05-25",
+      "description": "Пополнение. Система быстрых платежей",
+      "account_amount": "13500.00"
+    },
+    {
+      "operation_date": "2025-05-28",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-2953"
+    },
+    {
+      "operation_date": "2025-05-29",
+      "description": "CHIZHIK 051 ROSTOV RUS",
+      "account_amount": "-834.35"
+    },
+    {
+      "operation_date": "2025-06-01",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "-2521.48"
+    },
+    {
+      "operation_date": "2025-06-02",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-536.41"
+    },
+    {
+      "operation_date": "2025-06-03",
+      "description": "DOM.RU LICHNIY KABINET RUS",
+      "account_amount": "-714.49"
+    },
+    {
+      "operation_date": "2025-06-03",
+      "description": "CAFE TERMINAL 21. Оплата торгового терминала",
+      "account_amount": "-1726.42"
+    }
+  ]
+}

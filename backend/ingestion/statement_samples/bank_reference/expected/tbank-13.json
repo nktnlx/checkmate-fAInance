@@ -1,0 +1,220 @@
+{
+  "pages": 3,
+  "currency": "RUB",
+  "opening": "84226.31",
+  "income": "299762.79",
+  "expenses": "88764.33",
+  "closing": "295224.77",
+  "operations": [
+    {
+      "operation_date": "2025-09-06",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-09-08",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "-578.49"
+    },
+    {
+      "operation_date": "2025-09-11",
+      "description": "PEREKRESTOK 042 KAZAN RUS",
+      "account_amount": "-2465.42"
+    },
+    {
+      "operation_date": "2025-09-14",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-09-15",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS",
+      "account_amount": "-598.32"
+    },
+    {
+      "operation_date": "2025-09-16",
+      "description": "TRANSPORT*METRO NIZHNIY NOVGOROD RUS",
+      "account_amount": "-44.15"
+    },
+    {
+      "operation_date": "2025-09-20",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-4435"
+    },
+    {
+      "operation_date": "2025-09-20",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-681.28"
+    },
+    {
+      "operation_date": "2025-09-20",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS",
+      "account_amount": "-785.55"
+    },
+    {
+      "operation_date": "2025-09-27",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2025-10-06",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-10-08",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS",
+      "account_amount": "-685.91"
+    },
+    {
+      "operation_date": "2025-10-13",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-714.64"
+    },
+    {
+      "operation_date": "2025-10-14",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-10-17",
+      "description": "Пополнение. Система быстрых платежей",
+      "account_amount": "13500.00"
+    },
+    {
+      "operation_date": "2025-10-19",
+      "description": "TRANSPORT*METRO NIZHNIY NOVGOROD RUS",
+      "account_amount": "-45.49"
+    },
+    {
+      "operation_date": "2025-10-20",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-2118"
+    },
+    {
+      "operation_date": "2025-10-21",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS",
+      "account_amount": "-388.37"
+    },
+    {
+      "operation_date": "2025-10-23",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "-5466.96"
+    },
+    {
+      "operation_date": "2025-10-24",
+      "description": "PEREKRESTOK 042 KAZAN RUS",
+      "account_amount": "-894.6"
+    },
+    {
+      "operation_date": "2025-10-26",
+      "description": "CAFE TERMINAL 21. Оплата торгового терминала",
+      "account_amount": "-1726.42"
+    },
+    {
+      "operation_date": "2025-11-06",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-11-10",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS",
+      "account_amount": "-261.28"
+    },
+    {
+      "operation_date": "2025-11-10",
+      "description": "APTEKA 12 ZELENODOLSK RUS",
+      "account_amount": "-378.39"
+    },
+    {
+      "operation_date": "2025-11-14",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-11-15",
+      "description": "Возврат товара. OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "1379.99"
+    },
+    {
+      "operation_date": "2025-11-15",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS",
+      "account_amount": "-743.03"
+    },
+    {
+      "operation_date": "2025-11-19",
+      "description": "TRANSPORT*METRO NIZHNIY NOVGOROD RUS",
+      "account_amount": "-47.19"
+    },
+    {
+      "operation_date": "2025-11-21",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "-3638.4"
+    },
+    {
+      "operation_date": "2025-11-20",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-1379"
+    },
+    {
+      "operation_date": "2025-11-23",
+      "description": "DNS SHOP ZAKAZ 100742. Оплата доставки на пункт выдачи",
+      "account_amount": "-42890.90"
+    },
+    {
+      "operation_date": "2025-11-22",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-310.74"
+    },
+    {
+      "operation_date": "2025-12-09",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-12-17",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-12-18",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS",
+      "account_amount": "-4724.57"
+    },
+    {
+      "operation_date": "2025-12-19",
+      "description": "PEREKRESTOK 042 KAZAN RUS",
+      "account_amount": "-1246.3"
+    },
+    {
+      "operation_date": "2025-12-23",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-2214"
+    },
+    {
+      "operation_date": "2025-12-24",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS",
+      "account_amount": "-764.86"
+    },
+    {
+      "operation_date": "2025-12-26",
+      "description": "TRANSPORT*METRO NIZHNIY NOVGOROD RUS",
+      "account_amount": "-44.93"
+    },
+    {
+      "operation_date": "2025-12-26",
+      "description": "APTEKA 12 ZELENODOLSK RUS",
+      "account_amount": "-203.89"
+    },
+    {
+      "operation_date": "2025-12-30",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2025-12-30",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS",
+      "account_amount": "-492.25"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "pages": 1,
+  "currency": "RUB",
+  "opening": "73361.31",
+  "income": "71220.70",
+  "expenses": "5829.04",
+  "closing": "138752.97",
+  "operations": [
+    {
+      "operation_date": "2026-02-18",
+      "description": "METRO KAZAN TERMINAL 016 RUS. Операция по карте ****0000",
+      "account_amount": "-45.24"
+    },
+    {
+      "operation_date": "2026-02-17",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS. Операция по карте ****0000",
+      "account_amount": "-745.69"
+    },
+    {
+      "operation_date": "2026-02-11",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS. Операция по карте ****0000",
+      "account_amount": "-560.57"
+    },
+    {
+      "operation_date": "2026-02-12",
+      "description": "Перевод через СБП по номеру телефона. Операция по карте ****0000",
+      "account_amount": "-2307"
+    },
+    {
+      "operation_date": "2026-02-12",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-458.07"
+    },
+    {
+      "operation_date": "2026-02-10",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-752.98"
+    },
+    {
+      "operation_date": "2026-02-06",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по карте ****0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-02-03",
+      "description": "CHIZHIK 051 ROSTOV RUS. Операция по карте ****0000",
+      "account_amount": "-510.49"
+    },
+    {
+      "operation_date": "2026-01-29",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по карте ****0000",
+      "account_amount": "71220.70"
+    }
+  ]
+}

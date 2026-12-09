@@ -1,0 +1,95 @@
+{
+  "pages": 2,
+  "currency": "RUB",
+  "opening": "86399.31",
+  "income": "155941.40",
+  "expenses": "14802.30",
+  "closing": "227538.41",
+  "operations": [
+    {
+      "operation_date": "2025-08-08",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-08-12",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS",
+      "account_amount": "-985"
+    },
+    {
+      "operation_date": "2025-08-16",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-08-18",
+      "description": "METRO KAZAN TERMINAL 016 RUS",
+      "account_amount": "-47.38"
+    },
+    {
+      "operation_date": "2025-08-19",
+      "description": "CHIZHIK 051 ROSTOV RUS",
+      "account_amount": "-1611.69"
+    },
+    {
+      "operation_date": "2025-08-19",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS",
+      "account_amount": "-792.46"
+    },
+    {
+      "operation_date": "2025-08-20",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-346.97"
+    },
+    {
+      "operation_date": "2025-08-22",
+      "description": "Внешний перевод. Система быстрых платежей",
+      "account_amount": "-3836"
+    },
+    {
+      "operation_date": "2025-08-29",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2025-08-29",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS",
+      "account_amount": "-663.84"
+    },
+    {
+      "operation_date": "2025-09-07",
+      "description": "Зачисление заработной платы. Реестр DEMO-02",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2025-09-10",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS",
+      "account_amount": "-1059.37"
+    },
+    {
+      "operation_date": "2025-09-12",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS",
+      "account_amount": "-341.57"
+    },
+    {
+      "operation_date": "2025-09-13",
+      "description": "YANDEX*GO TAXI KAZAN RUS",
+      "account_amount": "-450.54"
+    },
+    {
+      "operation_date": "2025-09-15",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2025-09-18",
+      "description": "Пополнение. Система быстрых платежей",
+      "account_amount": "13500.00"
+    },
+    {
+      "operation_date": "2025-09-20",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS",
+      "account_amount": "-769.48"
+    }
+  ]
+}

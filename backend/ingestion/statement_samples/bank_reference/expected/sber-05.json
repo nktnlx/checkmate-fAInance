@@ -1,0 +1,155 @@
+{
+  "pages": 2,
+  "currency": "RUB",
+  "opening": "66842.31",
+  "income": "228542.09",
+  "expenses": "74079.15",
+  "closing": "221305.25",
+  "operations": [
+    {
+      "operation_date": "2026-07-13",
+      "description": "TECHNOSKLAD*ONLINE ZAKAZ 000742. Оплата доставки на пункт выдачи. Операция по счёту DEMO 0000",
+      "account_amount": "-42890.90"
+    },
+    {
+      "operation_date": "2026-07-12",
+      "description": "METRO KAZAN TERMINAL 016 RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-45.47"
+    },
+    {
+      "operation_date": "2026-07-10",
+      "description": "Перевод через СБП по номеру телефона. Операция по счёту DEMO 0000",
+      "account_amount": "-2423"
+    },
+    {
+      "operation_date": "2026-07-07",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-270.01"
+    },
+    {
+      "operation_date": "2026-07-07",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-538.54"
+    },
+    {
+      "operation_date": "2026-07-05",
+      "description": "Возврат товара. OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "1379.99"
+    },
+    {
+      "operation_date": "2026-07-04",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-06-26",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по счёту DEMO 0000",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2026-06-15",
+      "description": "CAFE TERMINAL 21. Оплата торгового терминала. Операция по счёту DEMO 0000",
+      "account_amount": "-1726.42"
+    },
+    {
+      "operation_date": "2026-06-11",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-263.15"
+    },
+    {
+      "operation_date": "2026-06-09",
+      "description": "Перевод через СБП по номеру телефона. Операция по счёту DEMO 0000",
+      "account_amount": "-2335"
+    },
+    {
+      "operation_date": "2026-06-09",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-321.67"
+    },
+    {
+      "operation_date": "2026-06-08",
+      "description": "YANDEX*GO TAXI KAZAN RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-619.52"
+    },
+    {
+      "operation_date": "2026-06-07",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-774.4"
+    },
+    {
+      "operation_date": "2026-06-06",
+      "description": "Пополнение. Система быстрых платежей. Операция по счёту DEMO 0000",
+      "account_amount": "13500.00"
+    },
+    {
+      "operation_date": "2026-06-04",
+      "description": "CHIZHIK 051 ROSTOV RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-2629.69"
+    },
+    {
+      "operation_date": "2026-06-05",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-4359.57"
+    },
+    {
+      "operation_date": "2026-06-03",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-05-26",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по счёту DEMO 0000",
+      "account_amount": "71220.70"
+    },
+    {
+      "operation_date": "2026-05-17",
+      "description": "ATM 004517 KAZAN RUS. Выдача наличных. Операция по счёту DEMO 0000",
+      "account_amount": "-3000.00"
+    },
+    {
+      "operation_date": "2026-05-17",
+      "description": "METRO KAZAN TERMINAL 016 RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-47.1"
+    },
+    {
+      "operation_date": "2026-05-11",
+      "description": "OZON*MARKETPLACE ZAKAZ 00481 MOSKVA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-4031.3"
+    },
+    {
+      "operation_date": "2026-05-10",
+      "description": "Перевод через СБП по номеру телефона. Операция по счёту DEMO 0000",
+      "account_amount": "-3920"
+    },
+    {
+      "operation_date": "2026-05-05",
+      "description": "ROSTELECOM INTERNET MOSKVA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-808.42"
+    },
+    {
+      "operation_date": "2026-05-06",
+      "description": "CHIZHIK 051 ROSTOV RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-686.89"
+    },
+    {
+      "operation_date": "2026-05-04",
+      "description": "YANDEX*PLUS SUBSCRIPTION MOSKVA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-449.00"
+    },
+    {
+      "operation_date": "2026-04-28",
+      "description": "ZDOROVYE APTEKA 073 UFA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-757"
+    },
+    {
+      "operation_date": "2026-04-28",
+      "description": "IP VOLKOV*COFFEE POINT SAMARA RUS. Операция по счёту DEMO 0000",
+      "account_amount": "-284.1"
+    },
+    {
+      "operation_date": "2026-04-26",
+      "description": "Зачисление заработной платы. Реестр DEMO-02. Операция по счёту DEMO 0000",
+      "account_amount": "71220.70"
+    }
+  ]
+}

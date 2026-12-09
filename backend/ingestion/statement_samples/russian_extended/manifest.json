@@ -1,0 +1,36 @@
+{
+  "files": [
+    {
+      "input": "russian_extended/inputs/tbank-cp1251-statuses.csv",
+      "expected": "russian_extended/expected/tbank-cp1251-statuses.json",
+      "profile": "tbank-csv",
+      "scenario": "normal",
+      "pages": null,
+      "input_rows": 4
+    },
+    {
+      "input": "russian_extended/inputs/tbank-cp1251-exact-repeat.csv",
+      "expected": "russian_extended/expected/tbank-cp1251-exact-repeat.json",
+      "profile": "tbank-csv",
+      "scenario": "normal",
+      "pages": null,
+      "input_rows": 4
+    },
+    {
+      "input": "russian_extended/inputs/tbank-utf8-quoted-fields.csv",
+      "expected": "russian_extended/expected/tbank-utf8-quoted-fields.json",
+      "profile": "tbank-csv",
+      "scenario": "normal",
+      "pages": null,
+      "input_rows": 3
+    },
+    {
+      "input": "russian_extended/inputs/tbank-utf8-extended-period.csv",
+      "expected": "russian_extended/expected/tbank-utf8-extended-period.json",
+      "profile": "tbank-csv",
+      "scenario": "normal",
+      "pages": null,
+      "input_rows": 96
+    }
+  ]
+}
