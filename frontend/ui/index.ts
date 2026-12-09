@@ -8,6 +8,7 @@ import {
   LABEL_TEXT,
   STATUS_TEXT,
 } from "./format";
+import { renderMarkdown } from "./markdown";
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -36,6 +37,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
   const chatStatus = byId<HTMLElement>("chat-status");
   let isImporting = false;
   let isAsking = false;
+  let currentTransactions: Transaction[] = [];
 
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
@@ -108,6 +110,15 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     void askQuestion(chatInput.value.trim());
   });
 
+  // Enter отправляет вопрос, Shift+Enter — перенос строки (как в обычных чатах);
+  // textarea сама по себе не отправляет форму по Enter, это нужно руками.
+  chatInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      chatForm.requestSubmit();
+    }
+  });
+
   chatExamples.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -157,23 +168,21 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     uploadScreen.hidden = true;
     dashboard.hidden = false;
     byId<HTMLElement>("dashboard-status").textContent = "";
-    byId<HTMLElement>("file-summary").textContent =
+    byId<HTMLElement>("dashboard-title").textContent =
       `${transactions.length} ${pluralize(transactions.length, "операция", "операции", "операций")}`;
 
     chatLog.replaceChildren();
     const messages = isNewImport ? [] : chatSession.loadMessages();
-    let previousQuestion = "";
     for (const message of messages) {
-      if (message.kind === "user") {
-        renderChatMessage("user", message.text);
-        previousQuestion = message.text;
-      } else {
-        renderChatMessage("answer", message.text, previousQuestion);
-        previousQuestion = "";
-      }
+      renderChatMessage(message.kind, message.text);
     }
     chatExamples.hidden = messages.length > 0;
-    renderTransactionsTable(transactions);
+
+    currentTransactions = transactions;
+    populateCategoryFilterOptions(transactions);
+    resetTableFilters();
+    applyTableFilters();
+    ensureTransactionsPanelFitsFilters();
     renderSignalList("subscriptions", "subscriptions-count", transactions, ["subscription", "recurring"]);
     renderSignalList("duplicates", "duplicates-count", transactions, ["duplicate"]);
     renderSignalList("anomalies", "anomalies-count", transactions, ["anomaly"]);
@@ -189,6 +198,28 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       status.textContent = `Не удалось загрузить сводку: ${errorText(error)}`;
       status.classList.add("is-error");
     }
+    syncChatPanelHeight();
+  }
+
+  // Чат — sticky-колонка рядом с .dashboard-main, но должен быть вровень с
+  // верхним рядом (Расходы/Динамика), а не с кнопкой "Другая выписка" над
+  // ним: на desktop сдвигаем .chat-panel вниз отступом до уровня .chart-grid
+  // (независимо от того, что уже стоит над ним в .chat-column) и подгоняем
+  // высоту под неё же — внутренний скролл .chat-log (flex: 1) ужимается сам.
+  // На узких экранах .chat-panel переходит в обычный поток (CSS), не трогаем.
+  function syncChatPanelHeight(): void {
+    const chartGrid = document.querySelector<HTMLElement>(".chart-grid");
+    const panel = document.querySelector<HTMLElement>(".chat-panel");
+    if (!chartGrid || !panel) return;
+    if (window.matchMedia("(max-width: 820px)").matches) {
+      panel.style.height = "";
+      panel.style.marginTop = "";
+      return;
+    }
+    panel.style.marginTop = "0px";
+    const offset = chartGrid.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    panel.style.marginTop = `${Math.max(0, offset)}px`;
+    panel.style.height = `${chartGrid.getBoundingClientRect().height}px`;
   }
 
   function renderTiles(transactions: Transaction[]): void {
@@ -201,9 +232,38 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       .filter((transaction) => transaction.amount < 0)
       .reduce((sum, transaction) => sum + Math.abs(transaction.amount), 0);
 
-    byId<HTMLElement>("income-total").textContent = formatMoney(income, currency);
-    byId<HTMLElement>("expense-total").textContent = formatMoney(-expenses, currency);
-    byId<HTMLElement>("transaction-total").textContent = String(transactions.length);
+    const incomeEl = byId<HTMLElement>("income-total");
+    const expenseEl = byId<HTMLElement>("expense-total");
+    incomeEl.textContent = formatMoney(income, currency);
+    expenseEl.textContent = formatMoney(-expenses, currency);
+    fitFigureFont(incomeEl);
+    fitFigureFont(expenseEl);
+  }
+
+  // clamp() в .summary-figure зависит от vw — при ресайзе окна и доступная
+  // ширина блока, и "естественный" размер шрифта меняются одновременно,
+  // поэтому уже применённое сужение шрифта нужно пересчитать заново.
+  window.addEventListener("resize", () => {
+    const incomeEl = document.getElementById("income-total");
+    const expenseEl = document.getElementById("expense-total");
+    if (incomeEl) fitFigureFont(incomeEl);
+    if (expenseEl) fitFigureFont(expenseEl);
+    syncChatPanelHeight();
+  });
+
+  // .summary-figure — крупный текст суммы (масштаб "15 операций"), но сумма
+  // не ограничена в длине (крупные/мультивалютные выписки) — если на
+  // максимальном размере шрифта она не помещается по ширине блока, уменьшаем
+  // шрифт до тех пор, пока не влезет (не переносим и не обрезаем многоточием —
+  // с финансовой цифрой это было бы хуже, чем помельче, но целиком).
+  function fitFigureFont(el: HTMLElement): void {
+    el.style.fontSize = "";
+    let fontSize = parseFloat(getComputedStyle(el).fontSize);
+    const minFontSize = 20;
+    while (el.scrollWidth > el.clientWidth + 1 && fontSize > minFontSize) {
+      fontSize -= 2;
+      el.style.fontSize = `${fontSize}px`;
+    }
   }
 
   function renderBars(
@@ -283,13 +343,13 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
   function renderTransactionsTable(transactions: Transaction[]): void {
     byId<HTMLElement>("table-count").textContent =
       `${transactions.length} ${pluralize(transactions.length, "строка", "строки", "строк")}`;
+    const tbody = byId<HTMLElement>("transactions-body");
     if (transactions.length === 0) {
-      byId<HTMLElement>("transactions").innerHTML =
-        `<p class="muted">В выписке пока нет операций.</p>`;
+      tbody.innerHTML = `<tr><td colspan="5" class="muted">Операции не найдены.</td></tr>`;
       return;
     }
 
-    const rows = [...transactions]
+    tbody.innerHTML = [...transactions]
       .sort((a, b) => b.date.localeCompare(a.date))
       .map((transaction) => {
         const amountClass = transaction.amount > 0 ? "income" : "expense";
@@ -305,31 +365,249 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
           </tr>`;
       })
       .join("");
-
-    byId<HTMLElement>("transactions").innerHTML = `
-      <table>
-        <thead>
-          <tr><th>Дата</th><th>Операция</th><th>Категория</th><th>Статус</th><th>Сумма</th></tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>`;
   }
 
-  function renderChatMessage(kind: "user" | "answer", text: string, question = ""): void {
+  // --- Фильтры таблицы операций ---------------------------------------- //
+  // Выпадающие окна из заголовков столбцов (а не отдельная панель над
+  // таблицей): категория/статус — чеклист с опцией "выбрать всё" по
+  // умолчанию, дата/сумма — диапазон с явными Применить/Сбросить (не
+  // фильтруем на каждое нажатие клавиши). thead/попапы статичны в разметке
+  // (не перерисовываются), перерисовывается только tbody — иначе открытые
+  // попапы и состояние чекбоксов терялись бы на каждое изменение фильтра.
+
+  const ALL_STATUSES = ["completed", "pending", "failed", "reversed"];
+  let allCategories: string[] = [];
+  let selectedCategories = new Set<string>();
+  let selectedStatuses = new Set<string>(ALL_STATUSES);
+  let dateFilter: { from: string; to: string } | null = null;
+  let amountFilter: { min: number | null; max: number | null } | null = null;
+
+  function setFilterActive(key: string, active: boolean): void {
+    document
+      .querySelector<HTMLButtonElement>(`.th-filter-trigger[data-filter="${key}"]`)
+      ?.classList.toggle("is-active", active);
+  }
+
+  function populateCategoryFilterOptions(transactions: Transaction[]): void {
+    allCategories = Array.from(new Set(transactions.map((transaction) => transaction.category))).sort((a, b) =>
+      categoryText(a).localeCompare(categoryText(b), "ru"),
+    );
+    selectedCategories = new Set(allCategories);
+    byId<HTMLInputElement>("filter-category-all").checked = true;
+    byId<HTMLElement>("filter-category-list").innerHTML = allCategories
+      .map(
+        (category) =>
+          `<label class="filter-check"><input type="checkbox" class="filter-category-item" value="${escapeHtml(category)}" checked /><span>${escapeHtml(categoryText(category))}</span></label>`,
+      )
+      .join("");
+    setFilterActive("category", false);
+  }
+
+  // Попап чеклиста (особенно категория — список зависит от данных выписки)
+  // позиционируется absolute внутри .filterable-th и может оказаться выше
+  // панели, если в таблице 0 строк (например, всё отфильтровано) — тогда
+  // panel.height ~= высоте шапки + 1 строки "не найдено", меньше попапа.
+  // Меряем реальную отрисованную высоту самого высокого чеклиста (а не
+  // захардкоженное число — список категорий у разных выписок разный) и
+  // задаём .transactions-panel этот min-height с небольшим запасом.
+  function ensureTransactionsPanelFitsFilters(): void {
+    const panel = document.querySelector<HTMLElement>(".transactions-panel");
+    if (!panel) return;
+    const panelTop = panel.getBoundingClientRect().top;
+
+    let maxBottom = 0;
+    for (const key of ["category", "status"]) {
+      const trigger = filterTriggers.find((t) => t.dataset.filter === key);
+      const popover = filterPopovers.get(key);
+      if (!trigger || !popover) continue;
+      const wasHidden = popover.hidden;
+      popover.style.visibility = "hidden";
+      positionFilterPopover(trigger, popover);
+      maxBottom = Math.max(maxBottom, popover.getBoundingClientRect().bottom);
+      popover.hidden = wasHidden;
+      popover.style.visibility = "";
+    }
+
+    panel.style.minHeight = `${maxBottom - panelTop + 24}px`;
+  }
+
+  function resetTableFilters(): void {
+    selectedCategories = new Set(allCategories);
+    selectedStatuses = new Set(ALL_STATUSES);
+    dateFilter = null;
+    amountFilter = null;
+
+    byId<HTMLInputElement>("filter-category-all").checked = true;
+    for (const item of Array.from(document.querySelectorAll<HTMLInputElement>(".filter-category-item"))) item.checked = true;
+    byId<HTMLInputElement>("filter-status-all").checked = true;
+    for (const item of Array.from(document.querySelectorAll<HTMLInputElement>(".filter-status-item"))) item.checked = true;
+    byId<HTMLInputElement>("filter-date-from").value = "";
+    byId<HTMLInputElement>("filter-date-to").value = "";
+    byId<HTMLInputElement>("filter-amount-min").value = "";
+    byId<HTMLInputElement>("filter-amount-max").value = "";
+
+    for (const key of ["category", "status", "date", "amount"]) setFilterActive(key, false);
+  }
+
+  function applyTableFilters(): void {
+    const filtered = currentTransactions.filter((transaction) => {
+      if (!selectedCategories.has(transaction.category)) return false;
+      if (!selectedStatuses.has(transaction.status)) return false;
+      if (dateFilter) {
+        if (dateFilter.from && transaction.date < dateFilter.from) return false;
+        if (dateFilter.to && transaction.date > dateFilter.to) return false;
+      }
+      if (amountFilter) {
+        if (amountFilter.min !== null && transaction.amount < amountFilter.min) return false;
+        if (amountFilter.max !== null && transaction.amount > amountFilter.max) return false;
+      }
+      return true;
+    });
+    renderTransactionsTable(filtered);
+  }
+
+  function wireChecklistFilter(
+    filterKey: string,
+    allCheckboxId: string,
+    itemClass: string,
+    setSelected: (next: Set<string>) => void,
+  ): void {
+    const popover = document.querySelector<HTMLElement>(`.th-filter-popover[data-filter="${filterKey}"]`);
+    if (!popover) return;
+    const allCheckbox = byId<HTMLInputElement>(allCheckboxId);
+
+    function items(): HTMLInputElement[] {
+      return Array.from(popover!.querySelectorAll<HTMLInputElement>(`.${itemClass}`));
+    }
+
+    function sync(): void {
+      const checked = items();
+      setSelected(new Set(checked.filter((item) => item.checked).map((item) => item.value)));
+      allCheckbox.checked = checked.length > 0 && checked.every((item) => item.checked);
+      setFilterActive(filterKey, checked.some((item) => !item.checked));
+      applyTableFilters();
+    }
+
+    allCheckbox.addEventListener("change", () => {
+      for (const item of items()) item.checked = allCheckbox.checked;
+      sync();
+    });
+
+    popover.addEventListener("change", (event) => {
+      if ((event.target as HTMLElement).classList.contains(itemClass)) sync();
+    });
+  }
+
+  wireChecklistFilter("category", "filter-category-all", "filter-category-item", (next) => {
+    selectedCategories = next;
+  });
+  wireChecklistFilter("status", "filter-status-all", "filter-status-item", (next) => {
+    selectedStatuses = next;
+  });
+
+  for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-filter-apply]"))) {
+    button.addEventListener("click", () => {
+      const key = button.dataset.filterApply;
+      if (key === "date") {
+        const from = byId<HTMLInputElement>("filter-date-from").value;
+        const to = byId<HTMLInputElement>("filter-date-to").value;
+        dateFilter = from || to ? { from, to } : null;
+        setFilterActive("date", dateFilter !== null);
+      } else if (key === "amount") {
+        const minRaw = byId<HTMLInputElement>("filter-amount-min").value;
+        const maxRaw = byId<HTMLInputElement>("filter-amount-max").value;
+        const min = minRaw === "" ? null : Number(minRaw);
+        const max = maxRaw === "" ? null : Number(maxRaw);
+        amountFilter = min !== null || max !== null ? { min, max } : null;
+        setFilterActive("amount", amountFilter !== null);
+      }
+      applyTableFilters();
+      closeAllFilterPopovers();
+    });
+  }
+
+  for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-filter-reset]"))) {
+    button.addEventListener("click", () => {
+      const key = button.dataset.filterReset;
+      if (key === "date") {
+        byId<HTMLInputElement>("filter-date-from").value = "";
+        byId<HTMLInputElement>("filter-date-to").value = "";
+        dateFilter = null;
+        setFilterActive("date", false);
+      } else if (key === "amount") {
+        byId<HTMLInputElement>("filter-amount-min").value = "";
+        byId<HTMLInputElement>("filter-amount-max").value = "";
+        amountFilter = null;
+        setFilterActive("amount", false);
+      }
+      applyTableFilters();
+      closeAllFilterPopovers();
+    });
+  }
+
+  // Попап — не внутри <th> (table-scroll обрезал бы его своим overflow-x:auto,
+  // см. ensureTransactionsPanelFitsFilters выше), а сосед .table-scroll внутри
+  // .transactions-panel (position:relative). Поэтому top/left считаем сами —
+  // но только один раз при открытии: раз якорь (.transactions-panel) обычный
+  // блок в потоке страницы, а не position:fixed, абсолютный попап и так едет
+  // вместе со страницей при скролле без пересчёта на каждый кадр.
+  const filterTriggers = Array.from(document.querySelectorAll<HTMLButtonElement>(".th-filter-trigger"));
+  const filterPopovers = new Map<string, HTMLElement>();
+  for (const popover of Array.from(document.querySelectorAll<HTMLElement>(".th-filter-popover"))) {
+    const key = popover.dataset.filter;
+    if (key) filterPopovers.set(key, popover);
+  }
+
+  function closeAllFilterPopovers(): void {
+    for (const trigger of filterTriggers) trigger.setAttribute("aria-expanded", "false");
+    for (const popover of filterPopovers.values()) popover.hidden = true;
+  }
+
+  function positionFilterPopover(trigger: HTMLButtonElement, popover: HTMLElement): void {
+    const panel = trigger.closest<HTMLElement>(".transactions-panel");
+    if (!panel) return;
+    const panelRect = panel.getBoundingClientRect();
+    const triggerRect = trigger.getBoundingClientRect();
+    popover.style.top = `${triggerRect.bottom - panelRect.top + 6}px`;
+    popover.hidden = false;
+    const left = triggerRect.left - panelRect.left;
+    const maxLeft = panelRect.width - popover.getBoundingClientRect().width - 4;
+    popover.style.left = `${Math.max(0, Math.min(left, maxLeft))}px`;
+  }
+
+  for (const trigger of filterTriggers) {
+    trigger.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const key = trigger.dataset.filter;
+      const popover = key ? filterPopovers.get(key) : undefined;
+      if (!popover) return;
+      const wasOpen = !popover.hidden;
+      closeAllFilterPopovers();
+      if (!wasOpen) {
+        trigger.setAttribute("aria-expanded", "true");
+        positionFilterPopover(trigger, popover);
+      }
+    });
+  }
+
+  document.addEventListener("click", (event) => {
+    const target = event.target as Node;
+    const insideTrigger = filterTriggers.some((trigger) => trigger.contains(target));
+    const insidePopover = Array.from(filterPopovers.values()).some((popover) => popover.contains(target));
+    if (!insideTrigger && !insidePopover) closeAllFilterPopovers();
+  });
+
+  function renderChatMessage(kind: "user" | "answer", text: string): void {
     const message = document.createElement("div");
     message.className = `msg ${kind}`;
-    if (kind === "answer" && question) {
-      const query = document.createElement("div");
-      query.className = "query-used";
-      const label = document.createElement("strong");
-      label.textContent = "Ваш запрос";
-      const content = document.createElement("span");
-      content.textContent = question;
-      query.append(label, content);
-      message.append(query);
-    }
     const content = document.createElement("div");
-    content.textContent = text;
+    // Пользователь уже видит свой вопрос в своём же пузыре чуть выше — дублировать
+    // его в ответе не нужно (ответ рендерим как markdown, вопрос — как обычный текст).
+    if (kind === "answer") {
+      content.innerHTML = renderMarkdown(text);
+    } else {
+      content.textContent = text;
+    }
     message.append(content);
     chatLog.append(message);
     chatLog.scrollTop = chatLog.scrollHeight;
@@ -362,7 +640,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       const answer = await gateway.askChat(question);
       if (!answer.trim()) throw new Error("Агент вернул пустой ответ.");
       pending.remove();
-      renderChatMessage("answer", answer, question);
+      renderChatMessage("answer", answer);
       chatSession.appendMessage({ kind: "answer", text: answer });
       chatStatus.textContent = "";
     } catch (error) {

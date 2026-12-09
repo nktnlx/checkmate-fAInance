@@ -113,8 +113,7 @@ button {
   max-width: 540px;
 }
 
-.eyebrow,
-.section-index {
+.eyebrow {
   margin: 0 0 16px;
   color: var(--green);
   font-size: 10px;
@@ -320,30 +319,23 @@ h1 em {
 }
 
 .dashboard {
+  position: relative;
   padding-top: 58px;
 }
 
 .dashboard-heading {
+  position: absolute;
+  top: 160px;
+  right: 0;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 33px;
+  justify-content: flex-end;
 }
 
-.dashboard-heading .eyebrow {
-  margin-bottom: 11px;
-}
-
-.dashboard-heading h1 {
-  margin-bottom: 11px;
-  font-size: clamp(38px, 4.5vw, 56px);
-}
-
-.dashboard-caption {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
+.dashboard-count {
+  margin: 0 0 18px;
+  color: #8a9089;
+  font-size: 18px;
+  font-weight: 400;
 }
 
 .text-button {
@@ -354,13 +346,13 @@ h1 em {
   background: transparent;
   color: var(--green);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
 }
 
 .text-button span {
   margin-right: 5px;
-  font-size: 16px;
+  font-size: 20px;
   vertical-align: -1px;
 }
 
@@ -378,7 +370,7 @@ h1 em {
   bottom: calc(100% + 6px);
   right: 0;
   z-index: 10;
-  width: 260px;
+  width: 360px;
   padding: 16px;
   border: 1px solid var(--orange);
   border-radius: 2px;
@@ -389,7 +381,7 @@ h1 em {
 .confirm-popover p {
   margin: 0 0 14px;
   color: var(--ink);
-  font-size: 12px;
+  font-size: 15px;
   line-height: 1.5;
 }
 
@@ -406,7 +398,7 @@ h1 em {
   background: var(--paper);
   color: var(--ink);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -415,7 +407,7 @@ h1 em {
 }
 
 .confirm-button.danger {
-  border-color: var(--orange);
+  border-color: transparent;
   background: var(--orange);
   color: var(--paper);
 }
@@ -424,10 +416,20 @@ h1 em {
   background: #a85c39;
 }
 
+.confirm-button.primary {
+  border-color: transparent;
+  background: var(--green);
+  color: white;
+}
+
+.confirm-button.primary:hover {
+  background: #284739;
+}
+
 .dashboard-status {
   min-height: 0;
   margin: -20px 0 18px;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .dashboard-status:not(:empty) {
@@ -445,54 +447,44 @@ h1 em {
   min-width: 0;
 }
 
-.summary-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.summary-highlights {
   margin-bottom: 18px;
-  border: 1px solid var(--line);
-  background: var(--paper);
 }
 
-.summary-item {
-  min-height: 104px;
-  position: relative;
-  padding: 20px 21px;
-}
-
-.summary-item + .summary-item {
-  border-left: 1px solid var(--line);
-}
-
-.summary-label {
-  display: block;
-  margin-bottom: 11px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.summary-value {
-  display: block;
-  font-family: "Avenir Next", Avenir, sans-serif;
-  font-size: clamp(18px, 2vw, 24px);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-}
-
-.summary-value.positive {
-  color: var(--green);
-}
-
-.summary-mark {
-  position: absolute;
-  top: 18px;
-  right: 19px;
-  color: #a1a79f;
+.summary-highlights .eyebrow {
+  margin-bottom: 18px;
   font-size: 15px;
+  letter-spacing: 0.1em;
 }
 
-.chess-mark {
-  color: var(--orange);
-  font-size: 16px;
+.summary-highlights .eyebrow-rule {
+  width: 30px;
+  height: 2px;
+}
+
+.summary-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.summary-block {
+  min-width: 0;
+}
+
+.summary-figure {
+  display: block;
+  overflow: hidden;
+  font-family: "Avenir Next", Avenir, sans-serif;
+  font-size: clamp(38px, 4.5vw, 56px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+  white-space: nowrap;
+}
+
+.summary-figure.positive {
+  color: var(--green);
 }
 
 .chart-grid {
@@ -521,22 +513,16 @@ h1 em {
   margin-bottom: 22px;
 }
 
-.panel-heading .section-index {
-  margin-bottom: 7px;
-  color: #8a9089;
-  font-size: 9px;
-}
-
 h2 {
   margin-bottom: 0;
-  font-size: 17px;
+  font-size: 21px;
   font-weight: 700;
   letter-spacing: -0.035em;
 }
 
 .panel-symbol {
   color: #8e9d91;
-  font-size: 18px;
+  font-size: 22px;
 }
 
 .chart-list {
@@ -553,7 +539,7 @@ h2 {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 6px;
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .bar-label {
@@ -566,7 +552,7 @@ h2 {
 .bar-value {
   flex-shrink: 0;
   color: #414944;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -588,7 +574,7 @@ h2 {
 
 .muted {
   color: #888e87;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
@@ -610,17 +596,20 @@ h2 {
 }
 
 .signal-panel h2 {
-  font-size: 15px;
+  font-size: 19px;
 }
 
 .signal-count {
   min-width: 23px;
   height: 23px;
-  padding: 4px 6px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid var(--line);
   color: #6b736c;
-  font-size: 10px;
-  text-align: center;
+  font-size: 13px;
+  line-height: 1;
 }
 
 .signal-row {
@@ -636,7 +625,7 @@ h2 {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -653,10 +642,11 @@ h2 {
 .signal-detail {
   margin-top: 4px;
   color: #8a9089;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .transactions-panel {
+  position: relative;
   margin-bottom: 22px;
 }
 
@@ -667,7 +657,119 @@ h2 {
 
 .table-count {
   color: #8a9089;
-  font-size: 10px;
+  font-size: 13px;
+}
+
+.filterable-th .th-filter-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.th-filter-trigger:hover,
+.th-filter-trigger[aria-expanded="true"] {
+  color: var(--green);
+}
+
+.th-filter-trigger.is-active {
+  color: var(--orange);
+}
+
+.th-filter-caret {
+  font-size: 8px;
+}
+
+.th-filter-popover {
+  position: absolute;
+  z-index: 20;
+  width: 270px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--paper);
+  box-shadow: 0 8px 24px rgba(36, 42, 39, 0.12);
+  /* Не внутри <table> (иначе table-scroll обрезал бы его своим overflow —
+     см. ensureTransactionsPanelFitsFilters/positionFilterPopover в index.ts),
+     поэтому top/left не из CSS, а считаются в JS по месту кнопки-триггера. */
+  color: var(--ink);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+}
+
+.filter-checklist {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.filter-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.filter-check input {
+  accent-color: var(--green);
+}
+
+.filter-check-all {
+  font-weight: 700;
+}
+
+.filter-check-divider {
+  margin: 4px 0 8px;
+  border-top: 1px solid var(--line);
+}
+
+.filter-range-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.filter-range-field span {
+  flex: none;
+  width: 24px;
+  text-align: right;
+}
+
+.filter-range-field input {
+  flex: none;
+  width: 210px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.filter-popover-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.filter-popover-actions .confirm-button {
+  flex: none;
+  width: 112.5px;
 }
 
 .table-scroll {
@@ -677,7 +779,7 @@ h2 {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 14px;
   text-align: left;
 }
 
@@ -685,7 +787,7 @@ th {
   padding: 10px 9px;
   border-bottom: 1px solid #dfe0d7;
   color: #858b83;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -723,7 +825,7 @@ td:nth-child(2) {
   padding: 4px 6px;
   background: #efefe9;
   color: #626a63;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .status-pill.completed {
@@ -740,7 +842,7 @@ td:nth-child(2) {
 .chat-panel {
   position: sticky;
   top: 18px;
-  min-height: 510px;
+  min-height: 300px;
   padding: 24px 20px 16px;
   display: flex;
   flex-direction: column;
@@ -748,33 +850,22 @@ td:nth-child(2) {
 
 .chat-heading {
   position: relative;
-  padding-bottom: 18px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
 }
 
-.chat-heading .section-index {
-  margin-bottom: 14px;
-}
-
 .chat-heading h2 {
-  margin-bottom: 9px;
-  font-size: 24px;
-  line-height: 1.2;
-}
-
-.chat-heading > p:last-child {
-  max-width: 225px;
   margin: 0;
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.6;
+  padding-right: 18px;
+  font-size: 17px;
+  line-height: 1.2;
 }
 
 .chat-status-dot {
   width: 7px;
   height: 7px;
   position: absolute;
-  top: 5px;
+  top: 3px;
   right: 1px;
   border-radius: 50%;
   background: #66836f;
@@ -795,14 +886,14 @@ td:nth-child(2) {
 .chat-empty {
   margin: auto 0;
   color: #8a9089;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.6;
   text-align: center;
 }
 
 .msg {
   max-width: 94%;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
@@ -812,6 +903,7 @@ td:nth-child(2) {
   padding: 10px 12px;
   background: var(--green);
   color: white;
+  white-space: pre-wrap;
 }
 
 .msg.answer {
@@ -820,25 +912,58 @@ td:nth-child(2) {
   border-left: 2px solid #b5c5b7;
   background: #f1f2eb;
   color: #3e4740;
-  white-space: pre-wrap;
 }
 
-.query-used {
-  margin-bottom: 9px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #ddded5;
-  color: #7d847d;
-  font-size: 9px;
-  line-height: 1.5;
+.msg.answer > *:first-child {
+  margin-top: 0;
 }
 
-.query-used strong {
-  display: block;
-  margin-bottom: 3px;
+.msg.answer > *:last-child {
+  margin-bottom: 0;
+}
+
+.msg.answer p,
+.msg.answer ul,
+.msg.answer ol,
+.msg.answer pre,
+.msg.answer blockquote {
+  margin: 0 0 10px;
+}
+
+.msg.answer ul,
+.msg.answer ol {
+  padding-left: 20px;
+}
+
+.msg.answer li + li {
+  margin-top: 4px;
+}
+
+.msg.answer code {
+  padding: 1px 4px;
+  background: #e3e5db;
+  font-size: 0.92em;
+}
+
+.msg.answer pre {
+  overflow-x: auto;
+  padding: 10px;
+  background: #e3e5db;
+}
+
+.msg.answer pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.msg.answer a {
   color: var(--green);
-  font-size: 8px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+}
+
+.msg.answer blockquote {
+  padding-left: 10px;
+  border-left: 2px solid #b5c5b7;
+  color: #5a625c;
 }
 
 .chat-examples {
@@ -851,7 +976,7 @@ td:nth-child(2) {
 .examples-label {
   margin-bottom: 2px;
   color: #8a9089;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .example-question {
@@ -862,7 +987,7 @@ td:nth-child(2) {
   background: transparent;
   color: #59645c;
   cursor: pointer;
-  font-size: 9px;
+  font-size: 11px;
   text-align: left;
 }
 
@@ -874,7 +999,7 @@ td:nth-child(2) {
 .chat-status {
   min-height: 0;
   margin: 0 0 5px;
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -901,7 +1026,7 @@ td:nth-child(2) {
   outline: 0;
   background: transparent;
   color: var(--ink);
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -925,11 +1050,15 @@ td:nth-child(2) {
   background: #284739;
 }
 
-.send-button:disabled,
+.send-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .chat-footnote {
   margin: 9px 0 0;
   color: #969b93;
-  font-size: 8px;
+  font-size: 10px;
   text-align: center;
 }
 
@@ -976,10 +1105,6 @@ td:nth-child(2) {
   .chat-panel {
     position: static;
     min-height: 410px;
-  }
-
-  .chat-heading h2 br {
-    display: none;
   }
 
   .chat-examples {
@@ -1047,10 +1172,6 @@ td:nth-child(2) {
     margin-bottom: 25px;
   }
 
-  .dashboard-heading h1 {
-    font-size: 39px;
-  }
-
   .text-button {
     max-width: 120px;
     padding-top: 4px;
@@ -1058,22 +1179,12 @@ td:nth-child(2) {
     text-align: right;
   }
 
-  .summary-item {
-    min-height: 94px;
-    padding: 16px 12px;
+  .summary-row {
+    gap: 14px;
   }
 
-  .summary-mark {
-    top: 13px;
-    right: 10px;
-  }
-
-  .summary-label {
-    font-size: 9px;
-  }
-
-  .summary-value {
-    font-size: clamp(15px, 4vw, 21px);
+  .summary-figure {
+    font-size: clamp(28px, 9vw, 40px);
   }
 
   .chart-grid,
