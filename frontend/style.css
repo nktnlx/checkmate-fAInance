@@ -462,19 +462,21 @@ h1 em {
   height: 2px;
 }
 
-.summary-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+.summary-block {
+  min-width: 0;
 }
 
-.summary-block {
+.summary-row {
+  display: flex;
+  align-items: baseline;
   min-width: 0;
 }
 
 .summary-figure {
   display: block;
   overflow: hidden;
+  flex: 0 1 auto;
+  min-width: 0;
   font-family: "Avenir Next", Avenir, sans-serif;
   font-size: clamp(38px, 4.5vw, 56px);
   font-weight: 700;
@@ -485,6 +487,15 @@ h1 em {
 
 .summary-figure.positive {
   color: var(--green);
+}
+
+.summary-slash {
+  flex: 0 0 auto;
+  color: #8a9089;
+  font-size: clamp(38px, 4.5vw, 56px);
+  font-weight: 400;
+  line-height: 1.06;
+  white-space: pre;
 }
 
 .chart-grid {
@@ -1179,11 +1190,11 @@ td:nth-child(2) {
     text-align: right;
   }
 
-  .summary-row {
-    gap: 14px;
+  .summary-figure {
+    font-size: clamp(28px, 9vw, 40px);
   }
 
-  .summary-figure {
+  .summary-slash {
     font-size: clamp(28px, 9vw, 40px);
   }
 
