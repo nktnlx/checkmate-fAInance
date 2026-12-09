@@ -127,8 +127,12 @@ export class DemoGateway implements Gateway {
   constructor(private readonly resetChat: () => void) {}
 
   async importStatement(_file: File): Promise<Transaction[]> {
-    this.resetChat();
+    await this.clearStatement();
     return this.copyTransactions(DEMO_TRANSACTIONS);
+  }
+
+  async clearStatement(): Promise<void> {
+    this.resetChat();
   }
 
   async getTransactions(filter: TransactionFilter = {}): Promise<Transaction[]> {

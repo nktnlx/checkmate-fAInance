@@ -8,6 +8,7 @@
       content="Checkmate помогает разобраться в расходах, подписках и банковских выписках."
     />
     <title>Checkmate — аналитика расходов</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
@@ -63,56 +64,49 @@
       </section>
 
       <section id="dashboard" class="dashboard" aria-labelledby="dashboard-title" hidden>
-        <div class="dashboard-heading">
-          <div>
-            <p class="eyebrow"><span class="eyebrow-rule"></span> Обзор выписки</p>
-            <h1 id="dashboard-title">Ваши деньги —<br /><em>по полочкам.</em></h1>
-            <p id="file-summary" class="dashboard-caption"></p>
-          </div>
-          <button id="another-button" class="text-button" type="button">
-            <span aria-hidden="true">＋</span> Другая выписка
-          </button>
-        </div>
-
         <p id="dashboard-status" class="dashboard-status" role="status" aria-live="polite"></p>
+
+        <div class="dashboard-heading">
+          <div class="another-statement">
+            <button id="another-button" class="text-button" type="button" aria-haspopup="true" aria-expanded="false">
+              <span aria-hidden="true">＋</span> Другая выписка
+            </button>
+            <div id="another-confirm" class="confirm-popover" role="dialog" aria-label="Подтверждение смены выписки" hidden>
+              <p>Текущая выписка и чат по ней будут очищены и не восстановятся. Продолжить?</p>
+              <div class="confirm-actions">
+                <button id="another-confirm-yes" class="confirm-button danger" type="button">Да, очистить</button>
+                <button id="another-confirm-no" class="confirm-button" type="button">Отмена</button>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <div class="dashboard-layout">
           <div class="dashboard-main">
-            <section class="summary-strip" aria-label="Краткая сводка">
-              <article class="summary-item">
-                <span class="summary-label">Пришло</span>
-                <strong id="income-total" class="summary-value positive"></strong>
-                <span class="summary-mark" aria-hidden="true">↗</span>
-              </article>
-              <article class="summary-item">
-                <span class="summary-label">Потрачено</span>
-                <strong id="expense-total" class="summary-value"></strong>
-                <span class="summary-mark" aria-hidden="true">↘</span>
-              </article>
-              <article class="summary-item">
-                <span class="summary-label">Операций</span>
-                <strong id="transaction-total" class="summary-value"></strong>
-                <span class="summary-mark chess-mark" aria-hidden="true">♞</span>
-              </article>
+            <section class="summary-highlights" aria-label="Обзор выписки">
+              <p class="eyebrow"><span class="eyebrow-rule"></span> Обзор выписки</p>
+              <div class="summary-block">
+                <div class="summary-row">
+                  <strong id="income-total" class="summary-figure positive"></strong>
+                  <span class="summary-slash" aria-hidden="true">&nbsp;&nbsp;/&nbsp;</span>
+                  <strong id="expense-total" class="summary-figure"></strong>
+                </div>
+              </div>
             </section>
+
+            <h1 id="dashboard-title" class="dashboard-count"></h1>
 
             <div class="chart-grid">
               <section class="panel chart-panel">
                 <div class="panel-heading">
-                  <div>
-                    <p class="section-index">01 / Расходы</p>
-                    <h2>По категориям</h2>
-                  </div>
+                  <h2>Расходы</h2>
                   <span class="panel-symbol" aria-hidden="true">▤</span>
                 </div>
                 <div id="category-bars" class="chart-list"></div>
               </section>
               <section class="panel chart-panel">
                 <div class="panel-heading">
-                  <div>
-                    <p class="section-index">02 / Динамика</p>
-                    <h2>По месяцам</h2>
-                  </div>
+                  <h2>Динамика</h2>
                   <span class="panel-symbol" aria-hidden="true">⌁</span>
                 </div>
                 <div id="month-bars" class="chart-list"></div>
@@ -122,30 +116,21 @@
             <div class="signals-grid">
               <section class="panel signal-panel">
                 <div class="panel-heading">
-                  <div>
-                    <p class="section-index">03 / Регулярно</p>
-                    <h2>Подписки</h2>
-                  </div>
+                  <h2>Подписки</h2>
                   <span class="signal-count" id="subscriptions-count"></span>
                 </div>
                 <div id="subscriptions" class="signal-list"></div>
               </section>
               <section class="panel signal-panel">
                 <div class="panel-heading">
-                  <div>
-                    <p class="section-index">04 / На проверку</p>
-                    <h2>Возможные дубли</h2>
-                  </div>
+                  <h2>Возможные дубли</h2>
                   <span class="signal-count" id="duplicates-count"></span>
                 </div>
                 <div id="duplicates" class="signal-list"></div>
               </section>
               <section class="panel signal-panel">
                 <div class="panel-heading">
-                  <div>
-                    <p class="section-index">05 / На проверку</p>
-                    <h2>Аномалии</h2>
-                  </div>
+                  <h2>Аномалии</h2>
                   <span class="signal-count" id="anomalies-count"></span>
                 </div>
                 <div id="anomalies" class="signal-list"></div>
@@ -154,48 +139,130 @@
 
             <section class="panel transactions-panel">
               <div class="panel-heading transactions-heading">
-                <div>
-                  <p class="section-index">06 / Выписка</p>
-                  <h2>Все операции</h2>
-                </div>
+                <h2>Все операции</h2>
                 <span id="table-count" class="table-count"></span>
               </div>
-              <div id="transactions" class="table-scroll"></div>
+              <div id="transactions" class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th class="filterable-th">
+                        <button type="button" class="th-filter-trigger" data-filter="date" aria-haspopup="true" aria-expanded="false">
+                          Дата <span class="th-filter-caret" aria-hidden="true">▾</span>
+                        </button>
+                      </th>
+                      <th>Операция</th>
+                      <th class="filterable-th">
+                        <button type="button" class="th-filter-trigger" data-filter="category" aria-haspopup="true" aria-expanded="false">
+                          Категория <span class="th-filter-caret" aria-hidden="true">▾</span>
+                        </button>
+                      </th>
+                      <th class="filterable-th">
+                        <button type="button" class="th-filter-trigger" data-filter="status" aria-haspopup="true" aria-expanded="false">
+                          Статус <span class="th-filter-caret" aria-hidden="true">▾</span>
+                        </button>
+                      </th>
+                      <th class="filterable-th">
+                        <button type="button" class="th-filter-trigger" data-filter="amount" aria-haspopup="true" aria-expanded="false">
+                          Сумма <span class="th-filter-caret" aria-hidden="true">▾</span>
+                        </button>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody id="transactions-body"></tbody>
+                </table>
+              </div>
+
+              <div class="th-filter-popover" data-filter="date" hidden>
+                <label class="filter-range-field"><span>С</span><input type="date" id="filter-date-from" /></label>
+                <label class="filter-range-field"><span>По</span><input type="date" id="filter-date-to" /></label>
+                <div class="filter-popover-actions">
+                  <button type="button" class="confirm-button primary" data-filter-apply="date">Применить</button>
+                  <button type="button" class="confirm-button" data-filter-reset="date">Сбросить</button>
+                </div>
+              </div>
+
+              <div class="th-filter-popover" data-filter="category" hidden>
+                <label class="filter-check filter-check-all">
+                  <input type="checkbox" id="filter-category-all" checked />
+                  <span>Все категории</span>
+                </label>
+                <div class="filter-check-divider"></div>
+                <div id="filter-category-list" class="filter-checklist"></div>
+              </div>
+
+              <div class="th-filter-popover" data-filter="status" hidden>
+                <label class="filter-check filter-check-all">
+                  <input type="checkbox" id="filter-status-all" checked />
+                  <span>Все статусы</span>
+                </label>
+                <div class="filter-check-divider"></div>
+                <div class="filter-checklist">
+                  <label class="filter-check"><input type="checkbox" class="filter-status-item" value="completed" checked /><span>Проведена</span></label>
+                  <label class="filter-check"><input type="checkbox" class="filter-status-item" value="pending" checked /><span>В обработке</span></label>
+                  <label class="filter-check"><input type="checkbox" class="filter-status-item" value="failed" checked /><span>Отклонена</span></label>
+                  <label class="filter-check"><input type="checkbox" class="filter-status-item" value="reversed" checked /><span>Отменена</span></label>
+                </div>
+              </div>
+
+              <div class="th-filter-popover" data-filter="amount" hidden>
+                <label class="filter-range-field"><span>От</span><input type="number" id="filter-amount-min" /></label>
+                <label class="filter-range-field"><span>До</span><input type="number" id="filter-amount-max" /></label>
+                <div class="filter-popover-actions">
+                  <button type="button" class="confirm-button primary" data-filter-apply="amount">Применить</button>
+                  <button type="button" class="confirm-button" data-filter-reset="amount">Сбросить</button>
+                </div>
+              </div>
             </section>
           </div>
 
           <aside class="panel chat-panel" id="chat" aria-labelledby="chat-title">
-            <div class="chat-heading">
-              <p class="section-index">Ваш помощник</p>
-              <span class="chat-status-dot" aria-hidden="true"></span>
-              <h2 id="chat-title">Спросить<br />про выписку</h2>
-              <p>Ответы основаны на операциях из загруженного файла.</p>
+            <button
+              id="chat-toggle"
+              class="chat-toggle"
+              type="button"
+              aria-expanded="false"
+              aria-controls="chat-body"
+              aria-label="Открыть помощника"
+            >
+              <span aria-hidden="true">?</span>
+            </button>
+            <div class="chat-body" id="chat-body">
+              <div class="chat-heading">
+                <button
+                  id="chat-collapse"
+                  class="chat-collapse"
+                  type="button"
+                  aria-label="Свернуть помощника"
+                ></button>
+                <h2 id="chat-title">Помощник</h2>
+              </div>
+              <div id="chat-log" class="chat-log" aria-live="polite"></div>
+              <div id="chat-examples" class="chat-examples">
+                <span class="examples-label">Например</span>
+                <button type="button" class="example-question" data-question="Сколько я потратил на продукты?">
+                  Сколько ушло на продукты?
+                </button>
+                <button type="button" class="example-question" data-question="Какие у меня есть подписки?">
+                  Какие у меня подписки?
+                </button>
+              </div>
+              <p id="chat-status" class="chat-status" role="status" aria-live="polite"></p>
+              <form id="chat-form" class="chat-form">
+                <label class="sr-only" for="chat-input">Ваш вопрос</label>
+                <textarea
+                  id="chat-input"
+                  rows="2"
+                  placeholder="Напишите вопрос…"
+                  autocomplete="off"
+                  required
+                ></textarea>
+                <button id="chat-submit" class="send-button" type="submit" aria-label="Отправить вопрос">
+                  <span aria-hidden="true">↑</span>
+                </button>
+              </form>
+              <p class="chat-footnote">Проверьте важные решения по первоисточнику.</p>
             </div>
-            <div id="chat-log" class="chat-log" aria-live="polite"></div>
-            <div id="chat-examples" class="chat-examples">
-              <span class="examples-label">Например</span>
-              <button type="button" class="example-question" data-question="Сколько я потратил на продукты?">
-                Сколько ушло на продукты?
-              </button>
-              <button type="button" class="example-question" data-question="Какие у меня есть подписки?">
-                Какие у меня подписки?
-              </button>
-            </div>
-            <p id="chat-status" class="chat-status" role="status" aria-live="polite"></p>
-            <form id="chat-form" class="chat-form">
-              <label class="sr-only" for="chat-input">Ваш вопрос</label>
-              <textarea
-                id="chat-input"
-                rows="2"
-                placeholder="Напишите вопрос…"
-                autocomplete="off"
-                required
-              ></textarea>
-              <button id="chat-submit" class="send-button" type="submit" aria-label="Отправить вопрос">
-                <span aria-hidden="true">↑</span>
-              </button>
-            </form>
-            <p class="chat-footnote">Проверьте важные решения по первоисточнику.</p>
           </aside>
         </div>
       </section>

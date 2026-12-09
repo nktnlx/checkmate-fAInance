@@ -1,0 +1,117 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ChatSessionStore } from "../storage/chat-session-store";
+import type { KeyValueStore } from "../ui/gateway";
+import type { ToolResult, ToolRunner } from "./interfaces";
+import { HttpGateway } from "./http-gateway";
+
+class FakeStore implements KeyValueStore {
+  private data = new Map<string, string>();
+
+  get(key: string): string | null {
+    return this.data.get(key) ?? null;
+  }
+
+  set(key: string, value: string): void {
+    this.data.set(key, value);
+  }
+
+  remove(key: string): void {
+    this.data.delete(key);
+  }
+}
+
+class FakeToolRunner implements ToolRunner {
+  calls: Array<{ tool: string; args: Record<string, unknown> }> = [];
+
+  async runTool(tool: string, args: Record<string, unknown>): Promise<ToolResult> {
+    this.calls.push({ tool, args });
+    return {};
+  }
+}
+
+// Имитирует fetch, который никогда не резолвится сам — только реагирует на
+// AbortSignal, как настоящий — нужно для проверки, что clearStatement()
+// реально обрывает зависший askChat(), а не просто теряет к нему интерес.
+function hangingFetch(): typeof fetch {
+  return vi.fn((_path: unknown, init?: RequestInit) => {
+    return new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        reject(new DOMException("Aborted", "AbortError"));
+      });
+    });
+  }) as unknown as typeof fetch;
+}
+
+function jsonFetch(response: unknown): typeof fetch {
+  return vi.fn(async () => new Response(JSON.stringify(response), { status: 200 })) as unknown as typeof fetch;
+}
+
+describe("HttpGateway", () => {
+  let toolRunner: FakeToolRunner;
+  let chatSession: ChatSessionStore;
+  let gateway: HttpGateway;
+
+  beforeEach(() => {
+    toolRunner = new FakeToolRunner();
+    chatSession = new ChatSessionStore(new FakeStore(), 1800);
+    gateway = new HttpGateway(toolRunner, chatSession);
+  });
+
+  it("clearStatement чистит chatSession, IndexedDB и шлёт /chat/stop со старым thread_id", async () => {
+    chatSession.saveThreadId("thread-1");
+    const fetchMock = jsonFetch({});
+    vi.stubGlobal("fetch", fetchMock);
+
+    await gateway.clearStatement();
+
+    expect(chatSession.loadThreadId()).toBeNull();
+    expect(toolRunner.calls).toContainEqual({ tool: "save_transactions", args: { transactions: [] } });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/chat/stop",
+      expect.objectContaining({ body: JSON.stringify({ thread_id: "thread-1" }) }),
+    );
+
+    vi.unstubAllGlobals();
+  });
+
+  it("clearStatement без существующего threadId не шлёт /chat/stop", async () => {
+    const fetchMock = jsonFetch({});
+    vi.stubGlobal("fetch", fetchMock);
+
+    await gateway.clearStatement();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("clearStatement обрывает зависший askChat (AbortError, а не тихое зависание)", async () => {
+    vi.stubGlobal("fetch", hangingFetch());
+
+    const pending = gateway.askChat("Сколько у меня подписок?");
+    const assertion = expect(pending).rejects.toThrow();
+
+    await gateway.clearStatement();
+    await assertion;
+
+    vi.unstubAllGlobals();
+  });
+
+  it("importStatement вызывает clearStatement до сохранения новой выписки", async () => {
+    chatSession.saveThreadId("old-thread");
+    const fetchMock = vi.fn(async (path: unknown) => {
+      if (path === "/chat/stop") return new Response(JSON.stringify({}), { status: 200 });
+      return new Response(JSON.stringify([{ id: "tx-1" }]), { status: 200 });
+    }) as unknown as typeof fetch;
+    vi.stubGlobal("fetch", fetchMock);
+
+    const file = new File(["dummy"], "statement.csv", { type: "text/csv" });
+    await gateway.importStatement(file);
+
+    expect(chatSession.loadThreadId()).toBeNull();
+    expect(toolRunner.calls.map((c) => c.tool)).toEqual(["save_transactions", "save_transactions"]);
+    expect(toolRunner.calls[1]).toEqual({ tool: "save_transactions", args: { transactions: [{ id: "tx-1" }] } });
+
+    vi.unstubAllGlobals();
+  });
+});
