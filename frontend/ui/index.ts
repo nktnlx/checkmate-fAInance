@@ -35,6 +35,9 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
   const chatExamples = byId<HTMLElement>("chat-examples");
   const chatLog = byId<HTMLElement>("chat-log");
   const chatStatus = byId<HTMLElement>("chat-status");
+  const chatPanel = byId<HTMLElement>("chat");
+  const chatToggle = byId<HTMLButtonElement>("chat-toggle");
+  const dashboardLayout = document.querySelector<HTMLElement>(".dashboard-layout");
   let isImporting = false;
   let isAsking = false;
   let currentTransactions: Transaction[] = [];
@@ -178,6 +181,8 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     }
     chatExamples.hidden = messages.length > 0;
 
+    setChatOpen(false);
+
     currentTransactions = transactions;
     populateCategoryFilterOptions(transactions);
     resetTableFilters();
@@ -201,12 +206,38 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     syncChatPanelHeight();
   }
 
+  // Чат по умолчанию свёрнут в зелёную квадратную кнопку-вопрос в углу
+  // колонки; разворачивается по клику (ширина колонки и панели анимируются
+  // через CSS), сворачивается обратно при каждой новой выписке или по клику
+  // на палочку-коллапс в шапке чата.
+  chatToggle.addEventListener("click", () => {
+    setChatOpen(true);
+  });
+
+  byId<HTMLButtonElement>("chat-collapse").addEventListener("click", () => {
+    setChatOpen(false);
+  });
+
+  function setChatOpen(open: boolean): void {
+    chatPanel.classList.toggle("is-open", open);
+    dashboardLayout?.classList.toggle("chat-open", open);
+    chatToggle.setAttribute("aria-expanded", String(open));
+    chatToggle.tabIndex = open ? -1 : 0;
+    syncChatPanelHeight();
+  }
+
   // Чат — sticky-колонка рядом с .dashboard-main, но должен быть вровень с
   // верхним рядом (Расходы/Динамика), а не с кнопкой "Другая выписка" над
   // ним: на desktop сдвигаем .chat-panel вниз отступом до уровня .chart-grid
   // (независимо от того, что уже стоит над ним в .chat-column) и подгоняем
   // высоту под неё же — внутренний скролл .chat-log (flex: 1) ужимается сам.
+  // В свёрнутом состоянии (кнопка) высоту не растягиваем — только сдвиг вниз.
   // На узких экранах .chat-panel переходит в обычный поток (CSS), не трогаем.
+  // Измеряем временно вернув панель в обычный поток (position: static) —
+  // иначе при прокрутке вниз sticky уже "прилип" к верху вьюпорта и его
+  // getBoundingClientRect() даёт текущую прилипшую позицию, а не естественную
+  // в потоке документа, из-за чего отступ считается неверно и при возврате
+  // прокрутки наверх панель оказывается не на своём месте.
   function syncChatPanelHeight(): void {
     const chartGrid = document.querySelector<HTMLElement>(".chart-grid");
     const panel = document.querySelector<HTMLElement>(".chat-panel");
@@ -216,10 +247,14 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       panel.style.marginTop = "";
       return;
     }
+    panel.style.position = "static";
     panel.style.marginTop = "0px";
     const offset = chartGrid.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    panel.style.position = "";
     panel.style.marginTop = `${Math.max(0, offset)}px`;
-    panel.style.height = `${chartGrid.getBoundingClientRect().height}px`;
+    panel.style.height = panel.classList.contains("is-open")
+      ? `${chartGrid.getBoundingClientRect().height}px`
+      : "";
   }
 
   function renderTiles(transactions: Transaction[]): void {
@@ -570,7 +605,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     const triggerRect = trigger.getBoundingClientRect();
     popover.style.top = `${triggerRect.bottom - panelRect.top + 6}px`;
     popover.hidden = false;
-    const left = triggerRect.left - panelRect.left;
+    const left = triggerRect.left - panelRect.left - 12;
     const maxLeft = panelRect.width - popover.getBoundingClientRect().width - 4;
     popover.style.left = `${Math.max(0, Math.min(left, maxLeft))}px`;
   }

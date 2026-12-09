@@ -217,35 +217,52 @@
           </div>
 
           <aside class="panel chat-panel" id="chat" aria-labelledby="chat-title">
-            <div class="chat-heading">
-              <span class="chat-status-dot" aria-hidden="true"></span>
-              <h2 id="chat-title">Спросить про выписку</h2>
+            <button
+              id="chat-toggle"
+              class="chat-toggle"
+              type="button"
+              aria-expanded="false"
+              aria-controls="chat-body"
+              aria-label="Открыть помощника"
+            >
+              <span aria-hidden="true">?</span>
+            </button>
+            <div class="chat-body" id="chat-body">
+              <div class="chat-heading">
+                <button
+                  id="chat-collapse"
+                  class="chat-collapse"
+                  type="button"
+                  aria-label="Свернуть помощника"
+                ></button>
+                <h2 id="chat-title">Помощник</h2>
+              </div>
+              <div id="chat-log" class="chat-log" aria-live="polite"></div>
+              <div id="chat-examples" class="chat-examples">
+                <span class="examples-label">Например</span>
+                <button type="button" class="example-question" data-question="Сколько я потратил на продукты?">
+                  Сколько ушло на продукты?
+                </button>
+                <button type="button" class="example-question" data-question="Какие у меня есть подписки?">
+                  Какие у меня подписки?
+                </button>
+              </div>
+              <p id="chat-status" class="chat-status" role="status" aria-live="polite"></p>
+              <form id="chat-form" class="chat-form">
+                <label class="sr-only" for="chat-input">Ваш вопрос</label>
+                <textarea
+                  id="chat-input"
+                  rows="2"
+                  placeholder="Напишите вопрос…"
+                  autocomplete="off"
+                  required
+                ></textarea>
+                <button id="chat-submit" class="send-button" type="submit" aria-label="Отправить вопрос">
+                  <span aria-hidden="true">↑</span>
+                </button>
+              </form>
+              <p class="chat-footnote">Проверьте важные решения по первоисточнику.</p>
             </div>
-            <div id="chat-log" class="chat-log" aria-live="polite"></div>
-            <div id="chat-examples" class="chat-examples">
-              <span class="examples-label">Например</span>
-              <button type="button" class="example-question" data-question="Сколько я потратил на продукты?">
-                Сколько ушло на продукты?
-              </button>
-              <button type="button" class="example-question" data-question="Какие у меня есть подписки?">
-                Какие у меня подписки?
-              </button>
-            </div>
-            <p id="chat-status" class="chat-status" role="status" aria-live="polite"></p>
-            <form id="chat-form" class="chat-form">
-              <label class="sr-only" for="chat-input">Ваш вопрос</label>
-              <textarea
-                id="chat-input"
-                rows="2"
-                placeholder="Напишите вопрос…"
-                autocomplete="off"
-                required
-              ></textarea>
-              <button id="chat-submit" class="send-button" type="submit" aria-label="Отправить вопрос">
-                <span aria-hidden="true">↑</span>
-              </button>
-            </form>
-            <p class="chat-footnote">Проверьте важные решения по первоисточнику.</p>
           </aside>
         </div>
       </section>
