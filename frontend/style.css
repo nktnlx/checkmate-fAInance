@@ -1070,7 +1070,10 @@ td:nth-child(2) {
 
 .chat-status {
   min-height: 0;
-  margin: 0 0 5px;
+  /* margin-top: auto прижимает статус вместе с формой и подписью под ней
+     к низу .chat-body (flex-column), независимо от того, сколько места
+     заняли сообщения и примеры вопросов выше. */
+  margin: auto 0 5px;
   font-size: 13px;
   line-height: 1.45;
 }

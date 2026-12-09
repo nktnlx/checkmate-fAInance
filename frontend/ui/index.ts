@@ -230,14 +230,17 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
   // верхним рядом (Расходы/Динамика), а не с кнопкой "Другая выписка" над
   // ним: на desktop сдвигаем .chat-panel вниз отступом до уровня .chart-grid
   // (независимо от того, что уже стоит над ним в .chat-column) и подгоняем
-  // высоту под неё же — внутренний скролл .chat-log (flex: 1) ужимается сам.
+  // высоту так, чтобы отступ от нижнего края вьюпорта (на момент открытия,
+  // без скролла) был таким же, как зазор между колонками дашборда
+  // (.dashboard-layout gap — тот же, что между Помощником и Динамикой).
+  // Высота фиксируется в этот момент и дальше не пересчитывается при
+  // скролле — только при открытии/закрытии, новой выписке и ресайзе окна.
   // В свёрнутом состоянии (кнопка) высоту не растягиваем — только сдвиг вниз.
   // На узких экранах .chat-panel переходит в обычный поток (CSS), не трогаем.
-  // Измеряем временно вернув панель в обычный поток (position: static) —
-  // иначе при прокрутке вниз sticky уже "прилип" к верху вьюпорта и его
-  // getBoundingClientRect() даёт текущую прилипшую позицию, а не естественную
-  // в потоке документа, из-за чего отступ считается неверно и при возврате
-  // прокрутки наверх панель оказывается не на своём месте.
+  // Измеряем отступ сверху временно вернув панель в обычный поток
+  // (position: static) — иначе при прокрутке вниз sticky уже "прилип" к верху
+  // вьюпорта и его getBoundingClientRect() даёт текущую прилипшую позицию, а
+  // не естественную в потоке документа, из-за чего отступ считается неверно.
   function syncChatPanelHeight(): void {
     const chartGrid = document.querySelector<HTMLElement>(".chart-grid");
     const panel = document.querySelector<HTMLElement>(".chat-panel");
@@ -252,9 +255,22 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     const offset = chartGrid.getBoundingClientRect().top - panel.getBoundingClientRect().top;
     panel.style.position = "";
     panel.style.marginTop = `${Math.max(0, offset)}px`;
-    panel.style.height = panel.classList.contains("is-open")
-      ? `${chartGrid.getBoundingClientRect().height}px`
-      : "";
+
+    if (!panel.classList.contains("is-open")) {
+      panel.style.height = "";
+      return;
+    }
+
+    // Высота должна зависеть от отступа сверху "как если бы страница не была
+    // проскролена", а не от текущей (возможно, уже прилипшей к top: 18px)
+    // позиции панели — иначе при открытии после прокрутки вниз высота
+    // получается многократно больше нужной. .chart-grid не sticky, поэтому
+    // его текущий rect.top + scrollY — величина, не зависящая от прокрутки
+    // (абсолютное положение в документе), а natural top панели всегда равен
+    // natural top .chart-grid (см. marginTop выше).
+    const naturalTop = chartGrid.getBoundingClientRect().top + window.scrollY;
+    const gap = dashboardLayout ? parseFloat(getComputedStyle(dashboardLayout).columnGap) || 18 : 18;
+    panel.style.height = `${Math.max(0, window.innerHeight - naturalTop - gap)}px`;
   }
 
   function renderTiles(transactions: Transaction[]): void {
