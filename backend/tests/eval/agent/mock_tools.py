@@ -11,10 +11,15 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from agent.interfaces import AgentSummaryResult, SummaryQuery, Tools, TransactionFilter
 from core.schemas import Status, Transaction
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests/eval — общий `framework`
+
+from framework import ToolCall  # noqa: E402
 
 FIXTURE_PATH = Path(__file__).parent / "data" / "fixture_transactions.json"
 
@@ -116,3 +121,44 @@ class FixtureTools(Tools):
         effective_filter = filter if filter.status or filter.statuses else filter.model_copy(update={"status": Status.COMPLETED})
         rows = filter_transactions(self._rows, effective_filter)
         return summarize(rows, query)
+
+
+class RecordingTools(Tools):
+    """Обёртка над любым `Tools`, записывающая каждый вызов вместе с результатом.
+
+    `LangGraphAgent.ask()` возвращает только ответ, а судье заземления нужно
+    знать, что тулы реально вернули, и грейдерам траектории — какие тулы вызваны.
+    Перед каждым вопросом раннер вызывает `reset()`, после — забирает `calls`.
+    """
+
+    def __init__(self, inner: Tools):
+        self._inner = inner
+        self.calls: list[ToolCall] = []
+
+    def reset(self) -> None:
+        self.calls = []
+
+    def get_transactions(self, filter: TransactionFilter) -> list[Transaction]:
+        result = self._inner.get_transactions(filter)
+        self.calls.append(
+            ToolCall(
+                name="get_transactions",
+                args={"filter": filter.model_dump(mode="json", by_alias=True, exclude_none=True)},
+                result=[row.model_dump(mode="json") for row in result],
+            )
+        )
+        return result
+
+    def get_summary(self, filter: TransactionFilter, query: SummaryQuery) -> AgentSummaryResult:
+        result = self._inner.get_summary(filter, query)
+        self.calls.append(
+            ToolCall(
+                name="get_summary",
+                args={
+                    "filter": filter.model_dump(mode="json", by_alias=True, exclude_none=True),
+                    "query": query.model_dump(mode="json"),
+                },
+                result=result.model_dump(mode="json"),
+            )
+        )
+        return result

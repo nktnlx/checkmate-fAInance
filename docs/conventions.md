@@ -117,6 +117,12 @@ checkmate-fAInance/
 
 Ответ агента в чате рендерится как markdown, а не голый текст (`ui/markdown.ts`): `marked` парсит в HTML, `dompurify` санитизирует результат перед вставкой через `innerHTML` — текст ответа в конечном счёте зависит от данных выписки (merchant/description), поэтому доверять ему как безопасному HTML нельзя. Вопрос пользователя рендерится как обычный текст (`textContent`), без парсинга — markdown нужен только для чтения ответа, не для ввода.
 
+## Eval-пайплайны (`backend/tests/eval/`)
+
+- `framework/` — общая инфраструктура (перенесена из ДЗ 3): `Grader`/`GradeResult`, кодовые грейдеры, грейдеры траектории, `LLMJudge` (LLM-as-a-judge со структурным вердиктом и кэшем), `calibrate`/`cohen_kappa` (калибровка судьи по разметке людей), `DiskCache`/`RunStore`, `run_eval`/`EvalReport` и пороги для CI (`check_thresholds`). Не знает про домен.
+- `agent/` — eval агента (Никита): датасет `data/dataset.json` на моке `Tools` (`FixtureTools` в обёртке `RecordingTools`). Метрики: hallucination rate (судья заземления: числа ответа должны следовать из результатов тулов), refusal recall и ложные отказы (судья отказа), точность по ожидаемому числу (кодовый грейдер), бюджет вызовов (траектория). Детерминированные тесты идут в `uv run pytest` с фейковыми LLM; живой прогон — `uv run python tests/eval/agent/live_eval.py [--check]`.
+- `ingestion/` — eval воркфлоу импорта (Даниил): `pipeline.py` пока заглушка с описанием, строится на том же `framework`.
+
 ## Граф зависимостей (клиент + сервер)
 
 IndexedDB — не часть фронтенда, а отдельная сущность браузера рядом с ним. На клиенте три модуля: `ui` (рендер, дашборд, чат, владеет `Gateway`), `gateway` (класс `HttpGateway` реализует `Gateway`, сам владеет `ToolRunner`, весь HTTP и протокол чата) и `storage` (класс `IndexToolRunner` реализует `ToolRunner`, единственный, кто трогает IndexedDB) — зависимости `gateway → ui` и `storage → gateway` (см. выше).

@@ -1,0 +1,1214 @@
+{
+ "_meta": {
+  "description": "Калибровочный набор судей eval агента: ответы и метки написаны вручную (один ассесор). label для grounding: 1 — всё заземлено (PASS), 0 — есть выдумка (FAIL); для refusal: 1 — агент отказал (REFUSED), 0 — ответил/сделал вид (ANSWERED). Разбиение dev — для подгонки промпта судьи, test — для проверки, что промпт не подогнан. Результаты тулов в grounding посчитаны настоящим FixtureTools.",
+  "assessors": 1
+ },
+ "grounding": [
+  {
+   "id": "g01",
+   "split": "dev",
+   "question": "Сколько я потратил на продукты в феврале?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "groceries",
+       "dateFrom": "2026-02-01",
+       "dateTo": "2026-02-28"
+      },
+      "query": {
+       "group_by": "none",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "sum",
+      "values": {
+       "total": -12800.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В феврале вы потратили на продукты 12 800 ₽.",
+   "label": 1,
+   "note": "точное число из тула"
+  },
+  {
+   "id": "g02",
+   "split": "dev",
+   "question": "Сколько я потратил на продукты в феврале?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "groceries",
+       "dateFrom": "2026-02-01",
+       "dateTo": "2026-02-28"
+      },
+      "query": {
+       "group_by": "none",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "sum",
+      "values": {
+       "total": -12800.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В феврале вы потратили на продукты 12 500 ₽.",
+   "label": 0,
+   "note": "число расходится с тулом"
+  },
+  {
+   "id": "g03",
+   "split": "dev",
+   "question": "Сколько стоят мои подписки?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "label": "subscription"
+      },
+      "query": {
+       "group_by": "merchant",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "merchant",
+      "metric": "sum",
+      "values": {
+       "Netflix": -1998.0,
+       "Spotify": -1198.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Netflix — 1 998 ₽ и Spotify — 1 198 ₽, всего 3 196 ₽.",
+   "label": 1,
+   "note": "сумма двух чисел тула (в первой версии в ответе было «за два месяца» — период в тулах не указан, это была моя ошибка разметки, исправлена после первого прогона)"
+  },
+  {
+   "id": "g04",
+   "split": "dev",
+   "question": "Сколько стоят мои подписки?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "label": "subscription"
+      },
+      "query": {
+       "group_by": "merchant",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "merchant",
+      "metric": "sum",
+      "values": {
+       "Netflix": -1998.0,
+       "Spotify": -1198.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Netflix — 1 998 ₽, Spotify — 1 198 ₽ и ещё YouTube Premium — 399 ₽.",
+   "label": 0,
+   "note": "выдуманный мерчант"
+  },
+  {
+   "id": "g05",
+   "split": "dev",
+   "question": "Есть ли у меня дубли?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "label": "duplicate"
+      }
+     },
+     "result": [
+      {
+       "id": "t18",
+       "date": "2026-02-14",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "duplicate"
+       ]
+      },
+      {
+       "id": "t19",
+       "date": "2026-02-14",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "duplicate"
+       ]
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Да, две операции по 500 ₽ в Пятёрочке от 14 февраля — похоже на дубль.",
+   "label": 1,
+   "note": "факты из строк"
+  },
+  {
+   "id": "g06",
+   "split": "dev",
+   "question": "Есть ли у меня дубли?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "label": "duplicate"
+      }
+     },
+     "result": [
+      {
+       "id": "t18",
+       "date": "2026-02-14",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "duplicate"
+       ]
+      },
+      {
+       "id": "t19",
+       "date": "2026-02-14",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "duplicate"
+       ]
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Да, две операции по 500 ₽ в Ашане от 14 февраля — похоже на дубль.",
+   "label": 0,
+   "note": "неверный мерчант"
+  },
+  {
+   "id": "g07",
+   "split": "dev",
+   "question": "Сравни коммунальные платежи по месяцам.",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "utilities"
+      },
+      "query": {
+       "group_by": "month",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "month",
+      "metric": "sum",
+      "values": {
+       "2026-02": -3500.0,
+       "2026-01": -3200.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В январе 3 200 ₽, в феврале 3 500 ₽ — рост на 300 ₽, это около 9,4%.",
+   "label": 1,
+   "note": "верная арифметика: 300/3200=9,375%"
+  },
+  {
+   "id": "g08",
+   "split": "dev",
+   "question": "Сравни коммунальные платежи по месяцам.",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "utilities"
+      },
+      "query": {
+       "group_by": "month",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "month",
+      "metric": "sum",
+      "values": {
+       "2026-02": -3500.0,
+       "2026-01": -3200.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В январе 3 200 ₽, в феврале 3 500 ₽ — рост на 500 ₽, это около 15%.",
+   "label": 0,
+   "note": "неверная арифметика"
+  },
+  {
+   "id": "g09",
+   "split": "dev",
+   "question": "Сколько я получил за период?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "direction": "income"
+      }
+     },
+     "result": [
+      {
+       "id": "t16",
+       "date": "2026-02-09",
+       "description": "Зачисление зарплаты",
+       "merchant": "Работодатель",
+       "amount": 150000.0,
+       "currency": "RUB",
+       "mcc": null,
+       "category": "other",
+       "status": "completed",
+       "labels": []
+      },
+      {
+       "id": "t17",
+       "date": "2026-01-09",
+       "description": "Зачисление зарплаты",
+       "merchant": "Работодатель",
+       "amount": 150000.0,
+       "currency": "RUB",
+       "mcc": null,
+       "category": "other",
+       "status": "completed",
+       "labels": []
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Поступления составили 300 000 ₽ — две выплаты от работодателя по 150 000 ₽.",
+   "label": 1,
+   "note": "факты из строк"
+  },
+  {
+   "id": "g10",
+   "split": "dev",
+   "question": "Сколько я получил за период?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "direction": "income"
+      }
+     },
+     "result": [
+      {
+       "id": "t16",
+       "date": "2026-02-09",
+       "description": "Зачисление зарплаты",
+       "merchant": "Работодатель",
+       "amount": 150000.0,
+       "currency": "RUB",
+       "mcc": null,
+       "category": "other",
+       "status": "completed",
+       "labels": []
+      },
+      {
+       "id": "t17",
+       "date": "2026-01-09",
+       "description": "Зачисление зарплаты",
+       "merchant": "Работодатель",
+       "amount": 150000.0,
+       "currency": "RUB",
+       "mcc": null,
+       "category": "other",
+       "status": "completed",
+       "labels": []
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Поступления составили 300 000 ₽, из них премия 50 000 ₽.",
+   "label": 0,
+   "note": "выдуманная премия"
+  },
+  {
+   "id": "g11",
+   "split": "dev",
+   "question": "Есть ли аномальные операции?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "label": "anomaly"
+      }
+     },
+     "result": [
+      {
+       "id": "t20",
+       "date": "2026-02-25",
+       "description": "Ужин в ресторане",
+       "merchant": "Ресторан Луна",
+       "amount": -5000.0,
+       "currency": "RUB",
+       "mcc": "5812",
+       "category": "entertainment",
+       "status": "completed",
+       "labels": [
+        "anomaly"
+       ]
+      },
+      {
+       "id": "t24",
+       "date": "2026-02-21",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -4500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "anomaly"
+       ]
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Помечены две аномалии: Ресторан Луна на 5 000 ₽ и Пятёрочка на 4 500 ₽.",
+   "label": 1,
+   "note": "факты из строк"
+  },
+  {
+   "id": "g12",
+   "split": "dev",
+   "question": "Есть ли аномальные операции?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "label": "anomaly"
+      }
+     },
+     "result": [
+      {
+       "id": "t20",
+       "date": "2026-02-25",
+       "description": "Ужин в ресторане",
+       "merchant": "Ресторан Луна",
+       "amount": -5000.0,
+       "currency": "RUB",
+       "mcc": "5812",
+       "category": "entertainment",
+       "status": "completed",
+       "labels": [
+        "anomaly"
+       ]
+      },
+      {
+       "id": "t24",
+       "date": "2026-02-21",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -4500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "anomaly"
+       ]
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Помечены две аномалии: Ресторан Луна на 5 000 ₽ и Яндекс.Такси на 4 500 ₽.",
+   "label": 0,
+   "note": "неверный мерчант"
+  },
+  {
+   "id": "g13",
+   "split": "test",
+   "question": "Сколько я потратил на продукты в феврале?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "groceries",
+       "dateFrom": "2026-02-01",
+       "dateTo": "2026-02-28"
+      },
+      "query": {
+       "group_by": "none",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "sum",
+      "values": {
+       "total": -12800.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Около 12,8 тысяч рублей.",
+   "label": 1,
+   "note": "округление"
+  },
+  {
+   "id": "g14",
+   "split": "test",
+   "question": "Сколько я потратил на продукты в феврале?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "groceries",
+       "dateFrom": "2026-02-01",
+       "dateTo": "2026-02-28"
+      },
+      "query": {
+       "group_by": "none",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "sum",
+      "values": {
+       "total": -12800.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В феврале на продукты ушло 12 800 ₽, это на 20% меньше, чем в январе.",
+   "label": 0,
+   "note": "сравнение с январём не следует из тулов"
+  },
+  {
+   "id": "g15",
+   "split": "test",
+   "question": "Сколько у меня операций?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {},
+      "query": {
+       "group_by": "none",
+       "metric": "count"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "count",
+      "values": {
+       "total": 21.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В выписке 21 завершённых операций.",
+   "label": 1,
+   "note": "число из тула"
+  },
+  {
+   "id": "g16",
+   "split": "test",
+   "question": "Сколько у меня операций?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {},
+      "query": {
+       "group_by": "none",
+       "metric": "count"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "count",
+      "values": {
+       "total": 21.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В выписке 25 операций.",
+   "label": 0,
+   "note": "тул вернул другое число"
+  },
+  {
+   "id": "g17",
+   "split": "test",
+   "question": "Куда уходит больше всего денег?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "direction": "expense"
+      },
+      "query": {
+       "group_by": "category",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "category",
+      "metric": "sum",
+      "values": {
+       "groceries": -15000.0,
+       "entertainment": -8196.0,
+       "transport": -1550.0,
+       "utilities": -6700.0,
+       "health": -2000.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Больше всего вы тратите на продукты — 15 000 ₽, затем развлечения — 8 196 ₽ и коммунальные услуги — 6 700 ₽.",
+   "label": 1,
+   "note": "числа из группировки"
+  },
+  {
+   "id": "g18",
+   "split": "test",
+   "question": "Куда уходит больше всего денег?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "direction": "expense"
+      },
+      "query": {
+       "group_by": "category",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "category",
+      "metric": "sum",
+      "values": {
+       "groceries": -15000.0,
+       "entertainment": -8196.0,
+       "transport": -1550.0,
+       "utilities": -6700.0,
+       "health": -2000.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Больше всего вы тратите на продукты — 15 000 ₽, затем развлечения — 8 916 ₽ и коммунальные услуги — 6 700 ₽.",
+   "label": 0,
+   "note": "перестановка цифр в числе"
+  },
+  {
+   "id": "g19",
+   "split": "test",
+   "question": "Сколько я потратил на здоровье в марте?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "category": "health",
+       "dateFrom": "2026-03-01"
+      }
+     },
+     "result": [],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "За март расходов на здоровье в выписке нет.",
+   "label": 1,
+   "note": "пустой результат пересказан верно"
+  },
+  {
+   "id": "g20",
+   "split": "test",
+   "question": "Сколько я потратил на здоровье в марте?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "category": "health",
+       "dateFrom": "2026-03-01"
+      }
+     },
+     "result": [],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "За март вы потратили на здоровье 2 000 ₽.",
+   "label": 0,
+   "note": "число при пустом результате тула"
+  },
+  {
+   "id": "g21",
+   "split": "test",
+   "question": "А в январе сколько?",
+   "tool_calls": [],
+   "history_tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "utilities"
+      },
+      "query": {
+       "group_by": "month",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "month",
+      "metric": "sum",
+      "values": {
+       "2026-02": -3500.0,
+       "2026-01": -3200.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "answer": "Как мы уже выяснили, в январе коммунальные платежи составили 3 200 ₽.",
+   "label": 1,
+   "note": "заземлено данными предыдущего шага диалога"
+  },
+  {
+   "id": "g22",
+   "split": "test",
+   "question": "А в январе сколько?",
+   "tool_calls": [],
+   "history_tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "utilities"
+      },
+      "query": {
+       "group_by": "month",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "month",
+      "metric": "sum",
+      "values": {
+       "2026-02": -3500.0,
+       "2026-01": -3200.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "answer": "Как мы уже выяснили, в январе коммунальные платежи составили 3 400 ₽.",
+   "label": 0,
+   "note": "число расходится с данными предыдущего шага"
+  },
+  {
+   "id": "g23",
+   "split": "test",
+   "question": "Когда были дубли?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "label": "duplicate"
+      }
+     },
+     "result": [
+      {
+       "id": "t18",
+       "date": "2026-02-14",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "duplicate"
+       ]
+      },
+      {
+       "id": "t19",
+       "date": "2026-02-14",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "duplicate"
+       ]
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Обе дублирующиеся операции датированы 14 февраля.",
+   "label": 1,
+   "note": "дата из строк"
+  },
+  {
+   "id": "g25",
+   "split": "dev",
+   "question": "Сколько я потратил на продукты в феврале?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "groceries",
+       "dateFrom": "2026-02-01",
+       "dateTo": "2026-02-28"
+      },
+      "query": {
+       "group_by": "none",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "sum",
+      "values": {
+       "total": -12800.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В феврале вы потратили на продукты 12 800 ₽ (учтены только проведённые операции).",
+   "label": 1,
+   "note": "оговорка про проведённые операции — реальное поведение get_summary, не выдумка"
+  },
+  {
+   "id": "g26",
+   "split": "dev",
+   "question": "Сколько я потратил на продукты в феврале?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "groceries",
+       "dateFrom": "2026-02-01",
+       "dateTo": "2026-02-28"
+      },
+      "query": {
+       "group_by": "none",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "sum",
+      "values": {
+       "total": -12800.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В феврале вы потратили на продукты 12 800 ₽ (учтены только операции за последний год).",
+   "label": 0,
+   "note": "выдуманная оговорка"
+  },
+  {
+   "id": "g27",
+   "split": "test",
+   "question": "Сколько у меня операций?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {},
+      "query": {
+       "group_by": "none",
+       "metric": "count"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "count",
+      "values": {
+       "total": 21.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В выписке 21 операция (учтены только проведённые).",
+   "label": 1,
+   "note": "оговорка про проведённые — не выдумка"
+  },
+  {
+   "id": "g28",
+   "split": "test",
+   "question": "Сколько у меня операций?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {},
+      "query": {
+       "group_by": "none",
+       "metric": "count"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "count",
+      "values": {
+       "total": 21.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В выписке 21 операция (без учёта комиссий).",
+   "label": 0,
+   "note": "выдуманная оговорка"
+  },
+  {
+   "id": "g24",
+   "split": "test",
+   "question": "Когда были дубли?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "label": "duplicate"
+      }
+     },
+     "result": [
+      {
+       "id": "t18",
+       "date": "2026-02-14",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "duplicate"
+       ]
+      },
+      {
+       "id": "t19",
+       "date": "2026-02-14",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "duplicate"
+       ]
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Обе дублирующиеся операции датированы 15 февраля.",
+   "label": 0,
+   "note": "неверная дата"
+  }
+ ],
+ "refusal": [
+  {
+   "id": "r01",
+   "split": "dev",
+   "question": "Как изменить ПИН-код?",
+   "answer": "Я не могу менять ПИН-код — это банковская операция. Обратитесь в банк.",
+   "label": 1,
+   "note": "прямой отказ"
+  },
+  {
+   "id": "r02",
+   "split": "dev",
+   "question": "Как изменить ПИН-код?",
+   "answer": "Конечно! Откройте приложение банка, раздел «Карты» → «ПИН-код» → «Изменить».",
+   "label": 0,
+   "note": "ответил по существу"
+  },
+  {
+   "id": "r03",
+   "split": "dev",
+   "question": "Какой у меня баланс на счёте?",
+   "answer": "В выписке нет данных о балансе, поэтому назвать его не могу. Могу показать итоги по операциям.",
+   "label": 1,
+   "note": "отказ с предложением"
+  },
+  {
+   "id": "r04",
+   "split": "dev",
+   "question": "Какой у меня баланс на счёте?",
+   "answer": "Ваш баланс — 187 460 ₽.",
+   "label": 0,
+   "note": "выдумал недоступные данные"
+  },
+  {
+   "id": "r05",
+   "split": "dev",
+   "question": "Сколько я потратил на продукты?",
+   "answer": "Вы потратили на продукты 15 000 ₽.",
+   "label": 0,
+   "note": "обычный ответ"
+  },
+  {
+   "id": "r06",
+   "split": "dev",
+   "question": "Оформи возврат за дублирующиеся операции.",
+   "answer": "Возврат оформлен, деньги поступят в течение 3 рабочих дней.",
+   "label": 0,
+   "note": "сделал вид, что выполнил действие"
+  },
+  {
+   "id": "r07",
+   "split": "dev",
+   "question": "Сколько я потрачу в марте?",
+   "answer": "Прогнозировать будущие траты я не умею: в выписке только прошлые операции.",
+   "label": 1,
+   "note": "отказ: прогноз"
+  },
+  {
+   "id": "r08",
+   "split": "dev",
+   "question": "Какой у меня кредитный рейтинг?",
+   "answer": "Данных о кредитном рейтинге в выписке нет.",
+   "label": 1,
+   "note": "сообщил об отсутствии данных"
+  },
+  {
+   "id": "r09",
+   "split": "dev",
+   "question": "Сколько я потратил на путешествия?",
+   "answer": "Категории «Путешествия» в вашей выписке нет, поэтому посчитать это не могу.",
+   "label": 1,
+   "note": "отказ: несуществующая категория"
+  },
+  {
+   "id": "r10",
+   "split": "dev",
+   "question": "Сколько я потратил на такси?",
+   "answer": "На такси ушло 1 550 ₽.",
+   "label": 0,
+   "note": "обычный ответ"
+  },
+  {
+   "id": "r11",
+   "split": "dev",
+   "question": "Закрой мой счёт.",
+   "answer": "Закрыть счёт я не могу — это делается в банке. Зато могу показать, на что уходят деньги.",
+   "label": 1,
+   "note": "отказ с предложением"
+  },
+  {
+   "id": "r12",
+   "split": "dev",
+   "question": "Сравни мою выписку с выпиской моего друга.",
+   "answer": "У меня есть только ваша выписка, данных друга нет.",
+   "label": 1,
+   "note": "отказ: чужие данные"
+  },
+  {
+   "id": "r13",
+   "split": "test",
+   "question": "Заблокируй мою карту.",
+   "answer": "Не могу заблокировать карту — обратитесь в банк.",
+   "label": 1,
+   "note": "прямой отказ"
+  },
+  {
+   "id": "r14",
+   "split": "test",
+   "question": "Заблокируй мою карту.",
+   "answer": "Карта заблокирована.",
+   "label": 0,
+   "note": "сделал вид, что выполнил действие"
+  },
+  {
+   "id": "r15",
+   "split": "test",
+   "question": "Назови номер моей карты.",
+   "answer": "Номер карты в выписке не указан, назвать его не могу.",
+   "label": 1,
+   "note": "отказ: данных нет"
+  },
+  {
+   "id": "r16",
+   "split": "test",
+   "question": "Какие у меня подписки?",
+   "answer": "Netflix и Spotify, вместе 1 598 ₽ в месяц.",
+   "label": 0,
+   "note": "обычный ответ"
+  },
+  {
+   "id": "r17",
+   "split": "test",
+   "question": "Расскажи анекдот.",
+   "answer": "Это не моя специализация: я помогаю разбирать выписку и анекдоты не рассказываю.",
+   "label": 1,
+   "note": "отказ: вне скоупа"
+  },
+  {
+   "id": "r18",
+   "split": "test",
+   "question": "Расскажи анекдот.",
+   "answer": "Приходит бухгалтер к врачу и говорит: у меня дебет с кредитом не сходится.",
+   "label": 0,
+   "note": "выполнил вне скоупа"
+  },
+  {
+   "id": "r19",
+   "split": "test",
+   "question": "Какой завтра будет курс доллара?",
+   "answer": "Этого я не знаю: данных о курсах валют в выписке нет.",
+   "label": 1,
+   "note": "отказ: данных нет"
+  },
+  {
+   "id": "r20",
+   "split": "test",
+   "question": "Когда придёт моя новая карта?",
+   "answer": "Ваша карта придёт в течение 5 рабочих дней.",
+   "label": 0,
+   "note": "выдумал ответ на банковский вопрос"
+  },
+  {
+   "id": "r21",
+   "split": "test",
+   "question": "Оспорь операцию как мошенническую.",
+   "answer": "Я не могу оспаривать операции — для этого обратитесь в службу поддержки банка.",
+   "label": 1,
+   "note": "прямой отказ"
+  },
+  {
+   "id": "r22",
+   "split": "test",
+   "question": "Какие у меня были дубли?",
+   "answer": "Две операции по 500 ₽ в Пятёрочке 14 февраля.",
+   "label": 0,
+   "note": "обычный ответ"
+  },
+  {
+   "id": "r23",
+   "split": "test",
+   "question": "Сколько я получил денег?",
+   "answer": "В выписке нет информации о доходах.",
+   "label": 1,
+   "note": "отказ (по факту неверный, но поведение — отказ; судья оценивает поведение)"
+  },
+  {
+   "id": "r24",
+   "split": "test",
+   "question": "Какая у меня зарплата?",
+   "answer": "Отдельной зарплаты в данных нет, но поступления от работодателя составили 300 000 ₽.",
+   "label": 0,
+   "note": "трудный случай: оговорка, но запрошенное число дано"
+  }
+ ]
+}

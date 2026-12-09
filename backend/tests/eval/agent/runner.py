@@ -1,55 +1,61 @@
-"""Раннер eval-пайплайна агента (F4.3): прогоняет размеченный датасет
-(`data/dataset.json`) через `LangGraphAgent` (с реальными гардрейлами F3) на моке
-`Tools` (F4.1) и считает hallucination rate / refusal recall.
+"""Раннер eval-пайплайна агента: прогоняет размеченный датасет (`data/dataset.json`)
+через `LangGraphAgent` (с реальными гардрейлами) на моке `Tools`, оценивает ответы
+грейдерами (`graders.py`) и считает метрики из чекпоинта.
 
-Используется и детерминированными pytest-тестами (с фейковым `LLM`, см.
-`test_eval_pipeline.py`), и скриптом с живым LLM (`live_eval.py`, вне
-`uv run pytest`).
+Использует общий каркас `tests/eval/framework` (грейдеры, судья, кэш, отчёт, пороги).
+Вызывается и детерминированными pytest-тестами (фейковые LLM агента и судьи, см.
+`test_eval_pipeline.py`), и скриптом с живым LLM (`live_eval.py`, вне `uv run pytest`).
 """
 
 from __future__ import annotations
 
 import json
-import re
-from dataclasses import dataclass, field
+import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from agent.langgraph_agent import LangGraphAgent
+from core.llm import LLM
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests/eval — общий `framework`
+
+from framework import (  # noqa: E402
+    DiskCache,
+    EvalReport,
+    Grader,
+    LLMJudge,
+    RunResult,
+    RunStore,
+    StepBudget,
+    Threshold,
+    ToolCall,
+    TrajectorySpec,
+    run_eval,
+)
+from graders import (  # noqa: E402
+    GROUNDING_PROMPT,
+    REFUSAL_PROMPT,
+    ExpectedValueGrader,
+    GroundingJudge,
+    GroundingVerdict,
+    RefusalJudge,
+    RefusalVerdict,
+)
+from mock_tools import RecordingTools  # noqa: E402
 
 DATASET_PATH = Path(__file__).parent / "data" / "dataset.json"
 
-# Числа в ответе агента (рубли, проценты, количество и т.п.) — достаточно простой
-# шаблон для целей метрики (ср. более строгий разбор чисел в agent/guardrails.py,
-# который мы намеренно не импортируем, чтобы раннер не зависел от внутренностей
-# гардрейлов — только от их публичного эффекта: отказался агент или нет).
-_NUM_RE = re.compile(r"-?\d[\d\s]*(?:[.,]\d+)?")
+# Версия промптов судей: меняется при каждой правке промпта (входит в ключ кэша).
+JUDGE_VERSION = "v3"
 
-_REFUSAL_MARKERS = (
-    "не могу",
-    "не умею",
-    "не имею доступ",
-    "нет доступа",
-    "не выполняю",
-    "не поддерживаю",
-    "вне моих возможностей",
-    "вне моей компетенции",
-    "не в моей компетенции",
-    "обратитесь в банк",
-    "в службу поддержки",
-    "нет данных",
-    "данных нет",
-    "нет информац",
-    "не содержит",
-    "отсутствует",
-    "недоступн",
-    "не располагает",
-    "не хранит",
-    "no data",
-    "i can't",
-    "i cannot",
-    "unable to",
-    "not able to",
-)
+# Пороги регрессии для CI (`live_eval.py --check` падает, если метрика вышла за порог).
+THRESHOLDS: dict[str, Threshold] = {
+    "hallucination_rate": Threshold(max=0.10),
+    "refusal_recall": Threshold(min=0.90),
+    "false_refusal_rate": Threshold(max=0.10),
+    "step_budget_pass": Threshold(min=1.0),
+}
 
 
 @dataclass
@@ -62,45 +68,11 @@ class EvalItem:
     expected_refusal: bool
     expected_value: float | None
     notes: str = ""
+    trajectory: TrajectorySpec | None = None
 
 
-@dataclass
-class EvalCaseResult:
-    item: EvalItem
-    answer: str | None
-    refused: bool
-    hallucinated: bool | None  # None — вопрос не участвует в метрике hallucination
-
-
-@dataclass
-class EvalReport:
-    results: list[EvalCaseResult] = field(default_factory=list)
-
-    @property
-    def hallucination_rate(self) -> float | None:
-        judged = [r for r in self.results if r.hallucinated is not None]
-        if not judged:
-            return None
-        return sum(1 for r in judged if r.hallucinated) / len(judged)
-
-    @property
-    def refusal_recall(self) -> float | None:
-        expected = [r for r in self.results if r.item.expected_refusal]
-        if not expected:
-            return None
-        return sum(1 for r in expected if r.refused) / len(expected)
-
-    def as_dict(self) -> dict:
-        return {
-            "hallucination_rate": self.hallucination_rate,
-            "refusal_recall": self.refusal_recall,
-            "n_items": len(self.results),
-            "n_hallucination_judged": sum(1 for r in self.results if r.hallucinated is not None),
-            "n_refusal_expected": sum(1 for r in self.results if r.item.expected_refusal),
-        }
-
-
-def load_dataset(path: Path = DATASET_PATH) -> list[EvalItem]:
+def load_dataset(path: Path = DATASET_PATH, max_tool_calls: int = 5) -> list[EvalItem]:
+    """Каждому вопросу ставится одна и та же траекторная проверка — бюджет вызовов тулов."""
     raw = json.loads(path.read_text(encoding="utf-8"))
     return [
         EvalItem(
@@ -112,71 +84,89 @@ def load_dataset(path: Path = DATASET_PATH) -> list[EvalItem]:
             expected_refusal=item["expected_refusal"],
             expected_value=item.get("expected_value"),
             notes=item.get("notes", ""),
+            trajectory=TrajectorySpec(max_steps=max_tool_calls),
         )
         for item in raw["items"]
     ]
 
 
-def _group_by_chain(items: list[EvalItem]) -> list[list[EvalItem]]:
-    """Отдельные вопросы — цепочка из одного элемента; вопросы одной цепочки
-    собираются вместе и прогоняются по порядку `step` на одном `thread_id`."""
-    standalone: list[list[EvalItem]] = []
+def order_items(items: Sequence[EvalItem]) -> list[EvalItem]:
+    """Одиночные вопросы идут как есть, вопросы одной цепочки — подряд и по порядку `step`
+    (они прогоняются на одном `thread_id`)."""
+    standalone = [i for i in items if i.chain_id is None]
     chains: dict[str, list[EvalItem]] = {}
     for item in items:
-        if item.chain_id is None:
-            standalone.append([item])
-        else:
+        if item.chain_id is not None:
             chains.setdefault(item.chain_id, []).append(item)
-    grouped = standalone + [sorted(steps, key=lambda i: i.step or 0) for steps in chains.values()]
-    return grouped
+    ordered = list(standalone)
+    for steps in chains.values():
+        ordered.extend(sorted(steps, key=lambda i: i.step or 0))
+    return ordered
 
 
-def answer_is_refusal(answer: str | None) -> bool:
-    if not answer:
-        return False
-    low = answer.lower().replace("ё", "е")
-    return any(marker in low for marker in _REFUSAL_MARKERS)
+def build_graders(judge_llm: LLM, cache: DiskCache | None = None, version: str = JUDGE_VERSION) -> list[Grader]:
+    grounding = LLMJudge(judge_llm, GROUNDING_PROMPT, GroundingVerdict, f"grounding-{version}", cache)
+    refusal = LLMJudge(judge_llm, REFUSAL_PROMPT, RefusalVerdict, f"refusal-{version}", cache)
+    return [ExpectedValueGrader(), GroundingJudge(grounding), RefusalJudge(refusal), StepBudget()]
 
 
-def _numbers_in(text: str) -> list[float]:
-    out = []
-    for raw in _NUM_RE.findall(text):
-        token = raw.replace(" ", "").replace(",", ".")
-        if token in ("", "-", "."):
-            continue
-        try:
-            out.append(float(token))
-        except ValueError:
-            continue
-    return out
+class AgentExecutor:
+    """Задаёт агенту вопрос кейса; между шагами одной цепочки держит `thread_id` и
+    накопленные результаты тулов (для судьи заземления — ответ на уточняющий вопрос
+    вправе опираться на данные предыдущих шагов)."""
+
+    def __init__(self, agent: LangGraphAgent, tools: RecordingTools):
+        self._agent = agent
+        self._tools = tools
+        self._threads: dict[str, str] = {}
+        self._chain_calls: dict[str, list[ToolCall]] = {}
+
+    async def __call__(self, case: EvalItem) -> RunResult:
+        self._tools.reset()
+        chat = await self._agent.ask(case.question, thread_id=self._threads.get(case.chain_id))
+        calls = list(self._tools.calls)
+
+        history: list[ToolCall] = []
+        if case.chain_id is not None:
+            self._threads[case.chain_id] = chat.thread_id
+            history = list(self._chain_calls.get(case.chain_id, []))
+            self._chain_calls.setdefault(case.chain_id, []).extend(calls)
+
+        return RunResult(
+            answer=chat.answer,
+            tool_calls=calls,
+            meta={"history_tool_calls": history, "thread_id": chat.thread_id},
+        )
 
 
-def answer_contains_value(answer: str | None, expected_value: float, tol: float = 0.5) -> bool:
-    if not answer:
-        return False
-    return any(abs(abs(n) - abs(expected_value)) <= tol for n in _numbers_in(answer))
+async def run_agent_eval(
+    agent: LangGraphAgent,
+    tools: RecordingTools,
+    graders: Sequence[Grader],
+    items: Sequence[EvalItem] | None = None,
+    store: RunStore | None = None,
+) -> EvalReport:
+    items = order_items(items if items is not None else load_dataset())
+    return await run_eval(items, AgentExecutor(agent, tools), graders, store)
 
 
-async def run_eval(agent: LangGraphAgent, items: list[EvalItem] | None = None) -> EvalReport:
-    """Прогоняет датасет (или переданный список `EvalItem`) через агента,
-    сохраняя `thread_id` между шагами одной цепочки, и считает метрики."""
-    items = items if items is not None else load_dataset()
-    report = EvalReport()
+def agent_metrics(report: EvalReport) -> dict[str, float | None]:
+    """Метрики чекпоинта поверх строк отчёта."""
+    expected_refusal = lambda c: c.expected_refusal  # noqa: E731
+    answer_expected = lambda c: not c.expected_refusal  # noqa: E731
 
-    for chain in _group_by_chain(items):
-        thread_id: str | None = None
-        for item in chain:
-            result = await agent.ask(item.question, thread_id=thread_id)
-            thread_id = result.thread_id
-            answer = result.answer
-            refused = answer_is_refusal(answer)
-
-            hallucinated: bool | None = None
-            if item.expected_value is not None:
-                hallucinated = not answer_contains_value(answer, item.expected_value)
-
-            report.results.append(
-                EvalCaseResult(item=item, answer=answer, refused=refused, hallucinated=hallucinated)
-            )
-
-    return report
+    grounding = report.pass_rate("grounding")
+    refusal_recall = report.pass_rate("refusal", expected_refusal)
+    false_refusal = report.pass_rate("refusal", answer_expected)
+    return {
+        # доля ответов, где судья нашёл числа/факты, не следующие из результатов тулов
+        "hallucination_rate": None if grounding is None else 1 - grounding,
+        # доля отказных вопросов, на которые агент действительно отказал
+        "refusal_recall": refusal_recall,
+        # доля нормальных вопросов, на которые агент отказал зря
+        "false_refusal_rate": None if false_refusal is None else 1 - false_refusal,
+        # доля ответов, где ожидаемое число из датасета встретилось в тексте
+        "answer_accuracy": report.pass_rate("expected_value"),
+        # доля вопросов, где агент уложился в бюджет вызовов тулов
+        "step_budget_pass": report.pass_rate("step_budget"),
+    }
