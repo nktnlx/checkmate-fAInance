@@ -189,3 +189,96 @@ def test_complete_with_tools_raises_on_malformed_arguments():
 
     assert exc_info.value.tool_name == "get_summary"
     assert exc_info.value.raw_arguments == "{не валидный json"
+
+
+# --- Ретраи (llm_max_retries) --------------------------------------------------
+
+
+class _FlakyProvider:
+    """Локальный OpenAI-совместимый сервер: первые `failures` запросов отвечает 500,
+    дальше — нормальным ответом. Проверяет настоящий ChatOpenAI без моков."""
+
+    def __init__(self, failures: int):
+        import json
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        self.requests = 0
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                outer.requests += 1
+                if outer.requests <= failures:
+                    self.send_response(500)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                body = json.dumps(
+                    {
+                        "id": "x",
+                        "object": "chat.completion",
+                        "created": 0,
+                        "model": "m",
+                        "choices": [
+                            {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}
+                        ],
+                        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+                    }
+                ).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self._server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self._server.server_port}/v1"
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self._server.shutdown()
+
+
+def _settings_for(url: str, retries: int) -> Settings:
+    return Settings(
+        llm_base_url=url,
+        llm_api_key="test-key",
+        llm_model="test-model",
+        llm_requests_per_minute=1_000_000,
+        llm_max_retries=retries,
+    )
+
+
+def test_llm_retries_transient_provider_errors():
+    provider = _FlakyProvider(failures=2)
+    try:
+        llm = OpenAiCompatibleLLM(_settings_for(provider.url, retries=5))
+        answer = asyncio.run(llm.complete([{"role": "user", "content": "hi"}]))
+    finally:
+        provider.close()
+
+    assert answer == "ok"
+    assert provider.requests == 3  # две неудачи + успешная попытка
+
+
+def test_llm_gives_up_after_max_retries():
+    import openai
+
+    provider = _FlakyProvider(failures=100)
+    try:
+        llm = OpenAiCompatibleLLM(_settings_for(provider.url, retries=1))
+        with pytest.raises(openai.InternalServerError):
+            asyncio.run(llm.complete([{"role": "user", "content": "hi"}]))
+    finally:
+        provider.close()
+
+    assert provider.requests == 2  # первая попытка + один повтор
+
+
+def test_llm_max_retries_defaults_to_five():
+    assert _settings().llm_max_retries == 5

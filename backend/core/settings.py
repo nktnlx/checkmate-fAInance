@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     llm_api_key: str
     llm_model: str
     llm_requests_per_minute: float = 18
+    # Повторы запроса к провайдеру при обрыве соединения, таймауте, 429 и 5xx — со
+    # встроенным в openai SDK экспоненциальным backoff (0.5 → 8 с). Обрывы
+    # соединения у провайдера случаются и на длинных прогонах (eval, импорт), поэтому
+    # SDK-дефолт в 2 повтора мал. Повторы идут внутри одного вызова LLM, а значит
+    # не расходуют бюджет тулов агента (max_tool_calls).
+    llm_max_retries: int = 5
     max_tool_calls: int = 5
     # Скользящее окно неактивности треда агента (AsyncRedisSaver, см.
     # agent/langgraph_agent.py): обновляется при каждом сообщении, не жёсткий

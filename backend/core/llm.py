@@ -78,6 +78,7 @@ class OpenAiCompatibleLLM(LLM):
             base_url=settings.llm_base_url,
             api_key=settings.llm_api_key,
             rate_limiter=self._rate_limiter,
+            max_retries=settings.llm_max_retries,
         )
 
     def _log_call(
