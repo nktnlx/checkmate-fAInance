@@ -692,7 +692,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     chatSubmit.disabled = true;
     chatExamples.hidden = true;
     chatStatus.classList.remove("is-error");
-    chatStatus.textContent = "Сверяю операции…";
+    chatStatus.textContent = "";
     appendChatMessage("user", question);
 
     const pending = document.createElement("div");
@@ -711,8 +711,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     } catch (error) {
       pending.remove();
       // Вопрос оборван сменой выписки (Gateway.clearStatement) — он больше не
-      // относится к текущему экрану: не показываем по нему ошибку и не
-      // оставляем статус "Сверяю операции…" висеть поверх уже новой выписки.
+      // относится к текущему экрану: не показываем по нему ошибку.
       if (isAbortError(error)) {
         chatStatus.textContent = "";
         return;
