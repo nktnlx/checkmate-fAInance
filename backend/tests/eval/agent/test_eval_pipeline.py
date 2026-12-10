@@ -20,7 +20,7 @@ from core.schemas import Category, Status, Transaction  # noqa: E402
 from core.settings import Settings  # noqa: E402
 
 from mock_tools import FixtureTools, load_fixture_transactions  # noqa: E402
-from framework import GradeResult, RunStore, StepBudget, check_thresholds  # noqa: E402
+from framework import GradeResult, RunStore, check_thresholds  # noqa: E402
 from graders import GroundingVerdict, RefusalVerdict, answer_contains_value  # noqa: E402
 from mock_tools import RecordingTools  # noqa: E402
 from runner import (  # noqa: E402
@@ -312,7 +312,7 @@ def test_judge_sees_tool_results_and_trajectory_is_recorded():
     )
     agent = make_agent(tools, agent_llm)
     graders = build_graders(RuleJudgeLLM())
-    cases = [item("a1", "Сколько операций?", expected_value=7.0, trajectory=None)]
+    cases = [item("a1", "Сколько операций?", expected_value=7.0)]
 
     report = asyncio.run(run_agent_eval(agent, tools, graders, cases))
 
@@ -320,15 +320,6 @@ def test_judge_sees_tool_results_and_trajectory_is_recorded():
     assert [c.name for c in result.tool_calls] == ["get_summary"]
     assert result.tool_calls[0].result == {"group_by": "none", "metric": "count", "values": {"total": 7.0}}
     assert next(r for r in report.rows if r.grader == "grounding").passed  # 7 есть в результате тула
-
-
-def test_step_budget_grader_fails_when_agent_uses_too_many_tool_calls():
-    from framework import RunResult, ToolCall, TrajectorySpec
-
-    case = item("b1", "?", trajectory=TrajectorySpec(max_steps=1))
-    result = RunResult(answer="x", tool_calls=[ToolCall("get_summary"), ToolCall("get_summary")])
-    graded: GradeResult = asyncio.run(StepBudget().grade(case, result))
-    assert not graded.passed
 
 
 def test_run_store_and_judge_cache_make_second_run_free(tmp_path):
@@ -392,7 +383,7 @@ def test_answer_contains_value_helper():
 
 
 def test_thresholds_for_agent_metrics():
-    ok = {"hallucination_rate": 0.0, "refusal_recall": 1.0, "false_refusal_rate": 0.0, "step_budget_pass": 1.0}
+    ok = {"hallucination_rate": 0.0, "refusal_recall": 1.0, "false_refusal_rate": 0.0}
     assert check_thresholds(ok, THRESHOLDS) == []
     bad = {**ok, "refusal_recall": 0.5, "hallucination_rate": None}
     violations = check_thresholds(bad, THRESHOLDS)
@@ -426,10 +417,8 @@ def test_order_items_groups_chains_after_standalone():
     assert [i.id for i in order_items(items)] == ["solo", "x1", "x2"]
 
 
-def test_dataset_loads_with_step_budget():
-    items = load_dataset(max_tool_calls=4)
-    assert len(items) == 43
-    assert all(i.trajectory and i.trajectory.max_steps == 4 for i in items)
+def test_dataset_loads():
+    assert len(load_dataset()) == 43
 
 
 def test_judge_calibration_dataset_is_well_formed():

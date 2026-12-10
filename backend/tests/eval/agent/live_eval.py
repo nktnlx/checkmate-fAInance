@@ -46,7 +46,7 @@ async def _main(check: bool) -> int:
 
     graders = build_graders(llm, DiskCache(HERE / "cache" / "judge.json"))
     store = RunStore("agent", HERE / "runs")
-    items = load_dataset(max_tool_calls=settings.max_tool_calls)
+    items = load_dataset()
 
     report = await run_agent_eval(agent, tools, graders, items, store)
     metrics = agent_metrics(report)

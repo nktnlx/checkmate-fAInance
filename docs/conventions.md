@@ -120,7 +120,7 @@ checkmate-fAInance/
 ## Eval-пайплайны (`backend/tests/eval/`)
 
 - `framework/` — общая инфраструктура (перенесена из ДЗ 3): `Grader`/`GradeResult`, кодовые грейдеры, грейдеры траектории, `LLMJudge` (LLM-as-a-judge со структурным вердиктом и кэшем), `calibrate`/`cohen_kappa` (калибровка судьи по разметке людей), `DiskCache`/`RunStore`, `run_eval`/`EvalReport` и пороги для CI (`check_thresholds`). Не знает про домен.
-- `agent/` — eval агента (Никита): датасет `data/dataset.json` на моке `Tools` (`FixtureTools` в обёртке `RecordingTools`). Метрики: hallucination rate (судья заземления: числа ответа должны следовать из результатов тулов), refusal recall и ложные отказы (судья отказа), точность по ожидаемому числу (кодовый грейдер), бюджет вызовов (траектория). Детерминированные тесты идут в `uv run pytest` с фейковыми LLM; живой прогон — `uv run python tests/eval/agent/live_eval.py [--check]`.
+- `agent/` — eval агента (Никита): датасет `data/dataset.json` на моке `Tools` (`FixtureTools` в обёртке `RecordingTools`). Метрики: hallucination rate (судья заземления: числа ответа должны следовать из результатов тулов), refusal recall и ложные отказы (судья отказа), точность по ожидаемому числу (кодовый грейдер). Детерминированные тесты идут в `uv run pytest` с фейковыми LLM; живой прогон — `uv run python tests/eval/agent/live_eval.py [--check]`.
 - `ingestion/` — eval воркфлоу импорта (Даниил): `pipeline.py` пока заглушка с описанием, строится на том же `framework`.
 
 ## Граф зависимостей (клиент + сервер)
