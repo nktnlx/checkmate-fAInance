@@ -66,16 +66,35 @@
       <section id="dashboard" class="dashboard" aria-labelledby="dashboard-title" hidden>
         <p id="dashboard-status" class="dashboard-status" role="status" aria-live="polite"></p>
 
-        <div class="dashboard-heading">
-          <div class="another-statement">
-            <button id="another-button" class="text-button" type="button" aria-haspopup="true" aria-expanded="false">
-              <span aria-hidden="true">＋</span> Другая выписка
-            </button>
-            <div id="another-confirm" class="confirm-popover" role="dialog" aria-label="Подтверждение смены выписки" hidden>
-              <p>Текущая выписка и чат по ней будут очищены и не восстановятся. Продолжить?</p>
-              <div class="confirm-actions">
-                <button id="another-confirm-yes" class="confirm-button danger" type="button">Да, очистить</button>
-                <button id="another-confirm-no" class="confirm-button" type="button">Отмена</button>
+        <!-- Шапка дашборда (суммы, счётчик операций, кнопка) стоит над сеткой на всю ширину,
+             а не внутри .dashboard-main: ширина колонки меняется при сворачивании и
+             разворачивании Помощника, и всё, что в ней, двигалось бы вместе с ней. -->
+        <section class="summary-highlights" aria-label="Обзор выписки">
+          <p class="eyebrow"><span class="eyebrow-rule"></span> Обзор выписки</p>
+          <div class="summary-block">
+            <div class="summary-row">
+              <strong id="income-total" class="summary-figure positive"></strong>
+              <span class="summary-slash" aria-hidden="true">&nbsp;&nbsp;/&nbsp;</span>
+              <strong id="expense-total" class="summary-figure"></strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- Невидимая общая строка: счётчик операций слева и кнопка «Другая выписка»
+             справа на одной высоте. Положение счётчика определяет только он сам. -->
+        <div class="dashboard-meta">
+          <h1 id="dashboard-title" class="dashboard-count"></h1>
+          <div class="dashboard-heading">
+            <div class="another-statement">
+              <button id="another-button" class="text-button" type="button" aria-haspopup="true" aria-expanded="false">
+                <span aria-hidden="true">＋</span> Другая выписка
+              </button>
+              <div id="another-confirm" class="confirm-popover" role="dialog" aria-label="Подтверждение смены выписки" hidden>
+                <p>Текущая выписка и чат по ней будут очищены и не восстановятся. Продолжить?</p>
+                <div class="confirm-actions">
+                  <button id="another-confirm-yes" class="confirm-button danger" type="button">Да, очистить</button>
+                  <button id="another-confirm-no" class="confirm-button" type="button">Отмена</button>
+                </div>
               </div>
             </div>
           </div>
@@ -83,19 +102,6 @@
 
         <div class="dashboard-layout">
           <div class="dashboard-main">
-            <section class="summary-highlights" aria-label="Обзор выписки">
-              <p class="eyebrow"><span class="eyebrow-rule"></span> Обзор выписки</p>
-              <div class="summary-block">
-                <div class="summary-row">
-                  <strong id="income-total" class="summary-figure positive"></strong>
-                  <span class="summary-slash" aria-hidden="true">&nbsp;&nbsp;/&nbsp;</span>
-                  <strong id="expense-total" class="summary-figure"></strong>
-                </div>
-              </div>
-            </section>
-
-            <h1 id="dashboard-title" class="dashboard-count"></h1>
-
             <div class="chart-grid">
               <section class="panel chart-panel">
                 <div class="panel-heading">

@@ -323,16 +323,29 @@ h1 em {
   padding-top: 58px;
 }
 
+/* Общая строка: счётчик операций (слева) + кнопка «Другая выписка» (справа) — над
+   сеткой, на всю ширину контейнера, поэтому не зависит от состояния Помощника.
+   Занимает по высоте ровно строку счётчика: кнопка вынута из потока и центрируется
+   по ней, так что не двигает счётчик. Правый край кнопки — правый край контейнера,
+   тот же, что у блока Помощника. */
+.dashboard-meta {
+  position: relative;
+  margin: 0 0 18px;
+}
+
 .dashboard-heading {
   position: absolute;
-  top: 160px;
+  top: 50%;
   right: 0;
   display: flex;
   justify-content: flex-end;
+  /* -50% — центр по строке счётчика; поправка на то, что иконка «＋» (20px) делает
+     строку кнопки выше и опускает её текст ниже текста счётчика. */
+  transform: translateY(calc(-50% - 1.3px));
 }
 
 .dashboard-count {
-  margin: 0 0 18px;
+  margin: 0;
   color: #8a9089;
   font-size: 18px;
   font-weight: 400;
@@ -340,7 +353,6 @@ h1 em {
 
 .text-button {
   flex-shrink: 0;
-  margin-bottom: 4px;
   padding: 10px 0 10px 12px;
   border: 0;
   background: transparent;
@@ -473,7 +485,12 @@ h1 em {
   min-width: 0;
 }
 
+/* Стандартный размер сумм — clamp ниже. Если обе суммы вместе не помещаются в
+   строку, ui/index.ts (fitSummaryFont) задаёт --summary-fit: общий уменьшенный
+   размер для обеих сумм и разделителя, чтобы строка влезла целиком. Сами суммы
+   не сжимаются flex-ом и не обрезаются — их ширина всегда естественная. */
 .summary-row {
+  --summary-size: clamp(38px, 4.5vw, 56px);
   display: flex;
   align-items: baseline;
   min-width: 0;
@@ -481,11 +498,9 @@ h1 em {
 
 .summary-figure {
   display: block;
-  overflow: hidden;
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
   font-family: "Avenir Next", Avenir, sans-serif;
-  font-size: clamp(38px, 4.5vw, 56px);
+  font-size: var(--summary-fit, var(--summary-size));
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.06;
@@ -499,7 +514,7 @@ h1 em {
 .summary-slash {
   flex: 0 0 auto;
   color: #8a9089;
-  font-size: clamp(38px, 4.5vw, 56px);
+  font-size: var(--summary-fit, var(--summary-size));
   font-weight: 400;
   line-height: 1.06;
   white-space: pre;
@@ -1257,11 +1272,6 @@ td:nth-child(2) {
     padding-top: 36px;
   }
 
-  .dashboard-heading {
-    align-items: flex-start;
-    margin-bottom: 25px;
-  }
-
   .text-button {
     max-width: 120px;
     padding-top: 4px;
@@ -1269,12 +1279,8 @@ td:nth-child(2) {
     text-align: right;
   }
 
-  .summary-figure {
-    font-size: clamp(28px, 9vw, 40px);
-  }
-
-  .summary-slash {
-    font-size: clamp(28px, 9vw, 40px);
+  .summary-row {
+    --summary-size: clamp(28px, 9vw, 40px);
   }
 
   .chart-grid,

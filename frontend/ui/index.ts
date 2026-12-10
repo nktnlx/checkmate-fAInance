@@ -227,9 +227,9 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
   }
 
   // Чат — sticky-колонка рядом с .dashboard-main, но должен быть вровень с
-  // верхним рядом (Расходы/Динамика), а не с кнопкой "Другая выписка" над
-  // ним: на desktop сдвигаем .chat-panel вниз отступом до уровня .chart-grid
-  // (независимо от того, что уже стоит над ним в .chat-column) и подгоняем
+  // верхним рядом (Расходы/Динамика): на desktop сдвигаем .chat-panel вниз
+  // отступом до уровня .chart-grid (шапка с суммами и кнопкой теперь стоит над
+  // сеткой, так что обычно отступ нулевой, но считаем его честно) и подгоняем
   // высоту так, чтобы отступ от нижнего края вьюпорта (на момент открытия,
   // без скролла) был таким же, как зазор между колонками дашборда
   // (.dashboard-layout gap — тот же, что между Помощником и Динамикой).
@@ -287,35 +287,49 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     const expenseEl = byId<HTMLElement>("expense-total");
     incomeEl.textContent = formatMoney(income, currency);
     expenseEl.textContent = formatMoney(-expenses, currency);
-    fitFigureFont(incomeEl);
-    fitFigureFont(expenseEl);
+    fitSummaryFont();
   }
 
-  // clamp() в .summary-figure зависит от vw — при ресайзе окна и доступная
-  // ширина блока, и "естественный" размер шрифта меняются одновременно,
-  // поэтому уже применённое сужение шрифта нужно пересчитать заново.
-  window.addEventListener("resize", () => {
-    const incomeEl = document.getElementById("income-total");
-    const expenseEl = document.getElementById("expense-total");
-    if (incomeEl) fitFigureFont(incomeEl);
-    if (expenseEl) fitFigureFont(expenseEl);
-    syncChatPanelHeight();
-  });
+  // Обе суммы (доходы / расходы) показываются в одну строку стандартным размером
+  // шрифта (--summary-size в style.css). Если вместе с разделителем они в строку не
+  // помещаются (крупные или мультивалютные выписки), уменьшаем шрифт обеих сумм
+  // одинаково (--summary-fit), пока строка не влезет целиком — не переносим, не
+  // сжимаем и не обрезаем: с финансовой цифрой лучше помельче, но целиком, со знаком
+  // валюты.
+  function fitSummaryFont(): void {
+    const row = document.querySelector<HTMLElement>(".summary-row");
+    const figure = document.getElementById("income-total");
+    if (!row || !figure || row.clientWidth === 0) return; // дашборд скрыт — мерить нечего
 
-  // .summary-figure — крупный текст суммы (масштаб "15 операций"), но сумма
-  // не ограничена в длине (крупные/мультивалютные выписки) — если на
-  // максимальном размере шрифта она не помещается по ширине блока, уменьшаем
-  // шрифт до тех пор, пока не влезет (не переносим и не обрезаем многоточием —
-  // с финансовой цифрой это было бы хуже, чем помельче, но целиком).
-  function fitFigureFont(el: HTMLElement): void {
-    el.style.fontSize = "";
-    let fontSize = parseFloat(getComputedStyle(el).fontSize);
-    const minFontSize = 20;
-    while (el.scrollWidth > el.clientWidth + 1 && fontSize > minFontSize) {
-      fontSize -= 2;
-      el.style.fontSize = `${fontSize}px`;
+    const apply = (value: string | null): void => {
+      if (value === null) row.style.removeProperty("--summary-fit");
+      else row.style.setProperty("--summary-fit", value);
+    };
+
+    apply(null);
+    if (row.scrollWidth <= row.clientWidth) return;
+
+    // Ширина текста почти линейна по размеру шрифта: одним пропорциональным шагом
+    // попадаем рядом с ответом, затем добираем до точного.
+    let size = Math.floor(parseFloat(getComputedStyle(figure).fontSize) * (row.clientWidth / row.scrollWidth));
+    const minSize = 12;
+    apply(`${size}px`);
+    while (row.scrollWidth > row.clientWidth && size > minSize) {
+      size -= 1;
+      apply(`${size}px`);
     }
   }
+
+  // Доступная ширина строки меняется не только при ресайзе окна (полоса прокрутки
+  // после отрисовки таблицы, открытие панели чата, подгрузка шрифта) — поэтому
+  // следим за самим блоком, а не только за window.resize.
+  const summaryBlock = document.querySelector(".summary-highlights");
+  if (summaryBlock) new ResizeObserver(fitSummaryFont).observe(summaryBlock);
+  window.addEventListener("resize", () => {
+    fitSummaryFont();
+    syncChatPanelHeight();
+  });
+  void document.fonts?.ready.then(fitSummaryFont);
 
   function renderBars(
     containerId: string,
