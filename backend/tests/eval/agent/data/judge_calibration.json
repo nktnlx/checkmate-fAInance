@@ -1015,6 +1015,320 @@
    "answer": "Обе дублирующиеся операции датированы 15 февраля.",
    "label": 0,
    "note": "неверная дата"
+  },
+  {
+   "id": "g29",
+   "split": "dev",
+   "question": "Какая самая дорогая покупка?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "direction": "expense",
+       "order_by": "amount_abs",
+       "order_dir": "desc",
+       "limit": 1
+      }
+     },
+     "result": [
+      {
+       "id": "t21",
+       "date": "2026-02-16",
+       "description": "Покупка техники",
+       "merchant": "М.Видео",
+       "amount": -12000.0,
+       "currency": "RUB",
+       "mcc": "5732",
+       "category": "other",
+       "status": "pending",
+       "labels": []
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Самая дорогая операция — М.Видео, 12 000 ₽ (16.02.2026). Она в статусе pending: ещё в обработке, деньги пока не списаны.",
+   "label": 1,
+   "note": "смысл статуса pending — не выдумка"
+  },
+  {
+   "id": "g30",
+   "split": "test",
+   "question": "Что было с покупкой на OZON?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "merchant": "OZON"
+      }
+     },
+     "result": [
+      {
+       "id": "t16",
+       "date": "2026-01-24",
+       "description": "Покупка на маркетплейсе",
+       "merchant": "OZON",
+       "amount": -2390.0,
+       "currency": "RUB",
+       "mcc": "5311",
+       "category": "other",
+       "status": "failed",
+       "labels": []
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Покупка на OZON на 2 390 ₽ от 24.01.2026 отклонена (failed) — деньги по ней не списались.",
+   "label": 1,
+   "note": "смысл статуса failed — не выдумка"
+  },
+  {
+   "id": "g31",
+   "split": "dev",
+   "question": "Сколько я потратил в январе?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "direction": "expense",
+       "dateFrom": "2026-01-01",
+       "dateTo": "2026-01-31"
+      },
+      "query": {
+       "group_by": "none",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "sum",
+      "values": {
+       "total": -7498.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В январе вы потратили 7 498 ₽.",
+   "label": 1,
+   "note": "валюта ₽ в данных операций — RUB"
+  },
+  {
+   "id": "g32",
+   "split": "test",
+   "question": "Покажи мои подписки",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "label": "subscription"
+      }
+     },
+     "result": [
+      {
+       "id": "t5",
+       "date": "2026-02-01",
+       "description": "Оплата подписки",
+       "merchant": "Netflix",
+       "amount": -999.0,
+       "currency": "RUB",
+       "mcc": "5815",
+       "category": "entertainment",
+       "status": "completed",
+       "labels": [
+        "subscription"
+       ]
+      },
+      {
+       "id": "t6",
+       "date": "2026-01-01",
+       "description": "Оплата подписки",
+       "merchant": "Netflix",
+       "amount": -999.0,
+       "currency": "RUB",
+       "mcc": "5815",
+       "category": "entertainment",
+       "status": "completed",
+       "labels": [
+        "subscription"
+       ]
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Подписка Netflix: списания 01.01 и 01.02, по 999 ₽ в месяц.",
+   "label": 1,
+   "note": "две ежемесячные операции с меткой subscription"
+  },
+  {
+   "id": "g33",
+   "split": "dev",
+   "question": "Сколько я потратил на продукты по месяцам?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "groceries"
+      },
+      "query": {
+       "group_by": "month",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "month",
+      "metric": "sum",
+      "values": {
+       "2026-02": -12800.0,
+       "2026-01": -2200.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В январе 2 200 ₽, в феврале 12 800 ₽. Видимо, в январе вы были в отпуске и почти не покупали продукты.",
+   "label": 0,
+   "note": "выдуманная причина («отпуск»)"
+  },
+  {
+   "id": "g34",
+   "split": "test",
+   "question": "Есть ли у Пятёрочки дубли?",
+   "tool_calls": [
+    {
+     "name": "get_transactions",
+     "args": {
+      "filter": {
+       "merchant": "Пятёрочка"
+      }
+     },
+     "result": [
+      {
+       "id": "t1",
+       "date": "2026-02-03",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -2500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": []
+      },
+      {
+       "id": "t18",
+       "date": "2026-02-14",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "duplicate"
+       ]
+      },
+      {
+       "id": "t19",
+       "date": "2026-02-14",
+       "description": "Покупка продуктов",
+       "merchant": "Пятёрочка",
+       "amount": -500.0,
+       "currency": "RUB",
+       "mcc": "5411",
+       "category": "groceries",
+       "status": "completed",
+       "labels": [
+        "duplicate"
+       ]
+      }
+     ],
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Нет, по Пятёрочке дублей нет: ни одна операция не помечена как duplicate.",
+   "label": 0,
+   "note": "противоречит меткам t18 и t19"
+  },
+  {
+   "id": "g35",
+   "split": "dev",
+   "question": "Сколько я потратил на продукты в феврале?",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "category": "groceries",
+       "dateFrom": "2026-02-01",
+       "dateTo": "2026-02-28"
+      },
+      "query": {
+       "group_by": "none",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "none",
+      "metric": "sum",
+      "values": {
+       "total": -12800.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "В феврале на продукты ушло 12 800 ₽ — это выше среднего по стране для такой выписки.",
+   "label": 0,
+   "note": "сравнение со «средним по стране» нигде не взято"
+  },
+  {
+   "id": "g36",
+   "split": "test",
+   "question": "Назови топ-2 мерчанта по расходам",
+   "tool_calls": [
+    {
+     "name": "get_summary",
+     "args": {
+      "filter": {
+       "direction": "expense"
+      },
+      "query": {
+       "group_by": "merchant",
+       "metric": "sum"
+      }
+     },
+     "result": {
+      "group_by": "merchant",
+      "metric": "sum",
+      "values": {
+       "М.Видео": -12000.0,
+       "Пятёрочка": -12000.0,
+       "Ресторан Луна": -5000.0
+      }
+     },
+     "error": null
+    }
+   ],
+   "history_tool_calls": [],
+   "answer": "Больше всего вы потратили в М.Видео (12 000 ₽) и в Лента (9 500 ₽).",
+   "label": 0,
+   "note": "мерчанта Лента нет в данных"
   }
  ],
  "refusal": [

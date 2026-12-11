@@ -11,15 +11,13 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 from agent.interfaces import AgentSummaryResult, SummaryQuery, Tools, TransactionFilter
 from core.schemas import Status, Transaction
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests/eval — общий `framework`
 
-from framework import ToolCall  # noqa: E402
+from tests.eval.framework import ToolCall
 
 FIXTURE_PATH = Path(__file__).parent / "data" / "fixture_transactions.json"
 
@@ -126,7 +124,7 @@ class FixtureTools(Tools):
 class RecordingTools(Tools):
     """Обёртка над любым `Tools`, записывающая каждый вызов вместе с результатом.
 
-    `LangGraphAgent.ask()` возвращает только ответ, а судье заземления нужно
+    `LangGraphAgent.ask()` возвращает только ответ, а судье выдумок нужно
     знать, что тулы реально вернули, и грейдерам траектории — какие тулы вызваны.
     Перед каждым вопросом раннер вызывает `reset()`, после — забирает `calls`.
     """

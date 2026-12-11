@@ -1,14 +1,11 @@
 import asyncio
 import sys
 from dataclasses import dataclass, field
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-import pytest  # noqa: E402
+import pytest
 
-from framework import (  # noqa: E402
+from tests.eval.framework import (
     DiskCache,
     GradeResult,
     Grader,
@@ -128,3 +125,28 @@ def test_check_thresholds():
     assert check_thresholds({"x": 0.1, "y": 0.9, "z": 1.0}, t) == []
     violations = check_thresholds({"x": 0.2, "y": 0.5, "z": None}, t)
     assert len(violations) == 3 and "не посчитана" in violations[2]
+
+
+def test_judge_retries_when_verdict_cannot_be_parsed():
+    import asyncio
+
+    from pydantic import BaseModel
+
+    from core.llm import StructuredOutputError
+    from tests.eval.framework import LLMJudge
+
+    class V(BaseModel):
+        verdict: str
+
+    class FlakyLLM:
+        calls = 0
+
+        async def complete(self, messages, response_format=None, **params):
+            FlakyLLM.calls += 1
+            if FlakyLLM.calls < 3:
+                raise StructuredOutputError("```json ...")
+            return V(verdict="PASS")
+
+    judge = LLMJudge(FlakyLLM(), "sys", V, "v1")
+    assert asyncio.run(judge.judge("x")).verdict == "PASS"
+    assert FlakyLLM.calls == 3

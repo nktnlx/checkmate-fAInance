@@ -1,30 +1,23 @@
 import asyncio
-import sys
-from pathlib import Path
-
-# Нет backend/tests/conftest.py и pytest-конфига с pythonpath в репозитории (ещё не
-# заведены) — добавляем корень backend в sys.path прямо здесь, как в test_interfaces.py.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-
-import pytest  # noqa: E402
-from agent.interfaces import (  # noqa: E402
+import pytest
+from agent.interfaces import (
     AgentSummaryResult,
     GuardrailResult,
     GuardrailViolation,
     Tools,
     TransactionFilter,
 )
-import agent.langgraph_agent as langgraph_agent_module  # noqa: E402
-from agent.langgraph_agent import (  # noqa: E402
+import agent.langgraph_agent as langgraph_agent_module
+from agent.langgraph_agent import (
     _REFUSAL_TEXT,
     _TOOLS_SCHEMA,
     LangGraphAgent,
 )
-from core.llm import LLM, ToolCall, ToolCallArgumentsError, ToolCallResult  # noqa: E402
-from core.prompts import PromptReader  # noqa: E402
-from core.schemas import Category, Status, Transaction  # noqa: E402
-from core.settings import Settings  # noqa: E402
-from agent.guardrails import ALL_GUARDRAILS  # noqa: E402
+from core.llm import LLM, ToolCall, ToolCallArgumentsError, ToolCallResult
+from core.prompts import PromptReader
+from core.schemas import Category, Status, Transaction
+from core.settings import Settings
+from agent.guardrails import ALL_GUARDRAILS
 
 
 def make_settings(max_tool_calls: int = 5) -> Settings:

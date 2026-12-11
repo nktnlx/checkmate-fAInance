@@ -8,10 +8,13 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from core.llm import LLM
-from framework.store import DiskCache
+from core.llm import LLM, StructuredOutputError
+from tests.eval.framework.store import DiskCache
+
+
+PARSE_ATTEMPTS = 3
 
 
 class LLMJudge:
@@ -39,14 +42,20 @@ class LLMJudge:
         key = DiskCache.key(self.version, self._system_prompt, user_content)
 
         async def call() -> dict:
-            out = await self._llm.complete(
-                [
-                    {"role": "system", "content": self._system_prompt},
-                    {"role": "user", "content": user_content},
-                ],
-                response_format=self._verdict_model,
-            )
-            return out.model_dump(mode="json")
+            messages = [
+                {"role": "system", "content": self._system_prompt},
+                {"role": "user", "content": user_content},
+            ]
+            # Судья иногда отвечает не по схеме (JSON в markdown-обёртке, лишний ключ) —
+            # такой вердикт не разобрать, но повторный вызов обычно проходит.
+            for attempt in range(PARSE_ATTEMPTS):
+                try:
+                    out = await self._llm.complete(messages, response_format=self._verdict_model)
+                    return out.model_dump(mode="json")
+                except (ValidationError, StructuredOutputError):
+                    if attempt == PARSE_ATTEMPTS - 1:
+                        raise
+            raise AssertionError("unreachable")
 
         raw = await self._cache.get_or_call(key, call)
         return self._verdict_model.model_validate(raw)

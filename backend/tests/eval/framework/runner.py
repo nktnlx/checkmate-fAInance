@@ -12,8 +12,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from framework.grading import Grader, RunResult
-from framework.store import RunStore
+from tests.eval.framework.grading import Grader, RunResult
+from tests.eval.framework.store import RunStore
 
 Execute = Callable[[Any], Awaitable[RunResult]]
 

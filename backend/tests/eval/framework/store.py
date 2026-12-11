@@ -16,7 +16,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from pathlib import Path
 
-from framework.grading import RunResult, ToolCall
+from tests.eval.framework.grading import RunResult, ToolCall
 
 
 class DiskCache:

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from framework.grading import GradeResult, Grader, RunResult
+from tests.eval.framework.grading import GradeResult, Grader, RunResult
 
 
 def normalize(text: str | None) -> str:

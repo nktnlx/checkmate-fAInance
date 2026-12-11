@@ -3,9 +3,9 @@
 НЕ часть `uv run pytest` (ходит в реальный LLM из `backend/.env`):
 
     cd backend
-    uv run python tests/eval/agent/calibrate_judges.py
+    uv run python -m tests.eval.agent.calibrate_judges
 
-Для каждого судьи (заземление, отказ) и каждой части набора (dev — на ней правят промпт,
+Для каждого судьи (выдумки, отказ) и каждой части набора (dev — на ней правят промпт,
 test — проверка, что промпт не подогнан) печатает κ, accuracy и расхождения с меткой.
 Вердикты кэшируются в `cache/judge.json` тем же ключом, что и в `live_eval.py`.
 Если κ на dev заметно выше, чем на test, промпт подогнан под примеры. Если судья
@@ -16,20 +16,15 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[2]))  # backend
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent))  # tests/eval — общий `framework`
 
-from core.llm import OpenAiCompatibleLLM  # noqa: E402
-from core.settings import Settings  # noqa: E402
+from core.settings import Settings
 
-from framework import DiskCache, RunResult, ToolCall, calibrate  # noqa: E402
-from runner import build_graders  # noqa: E402
+from tests.eval.framework import DiskCache, RunResult, ToolCall, calibrate
+from tests.eval.agent.runner import build_graders, judge_llm_from
 
 CALIBRATION_PATH = HERE / "data" / "judge_calibration.json"
 
@@ -66,8 +61,7 @@ def make_predictors(graders) -> dict:
 
 
 async def _main() -> None:
-    llm = OpenAiCompatibleLLM(Settings())
-    graders = build_graders(llm, DiskCache(HERE / "cache" / "judge.json"))
+    graders = build_graders(judge_llm_from(Settings()), DiskCache(HERE / "cache" / "judge.json"))
     predictors = make_predictors(graders)
     data = load_calibration()
 

@@ -1,15 +1,7 @@
 import inspect
-import sys
-from pathlib import Path
+from core.schemas import Status
 
-# Нет backend/tests/conftest.py и pytest-конфига с pythonpath в репозитории (ещё не
-# заведены) — добавляем корень backend в sys.path прямо здесь, чтобы `from agent...`/
-# `from core...` разрешались так же, как при запуске приложения из backend/.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-
-from core.schemas import Status  # noqa: E402
-
-from agent.interfaces import (  # noqa: E402
+from agent.interfaces import (
     AgentSummaryResult,
     GuardrailResult,
     GuardrailViolation,

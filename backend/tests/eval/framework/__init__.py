@@ -4,17 +4,16 @@
 с отчётом и пороги метрик для CI. Не знает про конкретный домен — конкретные
 кейсы, грейдеры и метрики живут рядом с пайплайном (`eval/agent`, `eval/ingestion`).
 
-Подключение из пайплайна: добавить каталог `tests/eval` в `sys.path` и
-`from framework import ...` (так же, как соседние eval-модули импортируют друг друга).
+Подключение из пайплайна: `from tests.eval.framework import ...`.
 """
 
-from framework.calibration import CalibrationResult, calibrate, cohen_kappa
-from framework.code_graders import MustIncludeFacts, MustNotInclude, normalize
-from framework.grading import GradeResult, Grader, RunResult, ToolCall
-from framework.judge import LLMJudge
-from framework.runner import EvalReport, GradeRow, Threshold, check_thresholds, run_eval
-from framework.store import DiskCache, RunStore
-from framework.trajectory import (
+from tests.eval.framework.calibration import CalibrationResult, calibrate, cohen_kappa
+from tests.eval.framework.code_graders import MustIncludeFacts, MustNotInclude, normalize
+from tests.eval.framework.grading import GradeResult, Grader, RunResult, ToolCall
+from tests.eval.framework.judge import LLMJudge
+from tests.eval.framework.runner import EvalReport, GradeRow, Threshold, check_thresholds, run_eval
+from tests.eval.framework.store import DiskCache, RunStore
+from tests.eval.framework.trajectory import (
     TRAJECTORY_GRADERS,
     MustNotUse,
     MustUse,

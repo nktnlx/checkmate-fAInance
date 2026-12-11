@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     llm_base_url: str
     llm_api_key: str
     llm_model: str
+    # LLM-судья eval-пайплайна (tests/eval): желательно модель другого семейства, чем у
+    # агента, чтобы судья не оценивал «свои» ответы. Приложением не используются.
+    judge_llm_base_url: str | None = None
+    judge_llm_api_key: str | None = None
+    judge_llm_model: str | None = None
     llm_requests_per_minute: float = 18
     # Повторы запроса к провайдеру при обрыве соединения, таймауте, 429 и 5xx — со
     # встроенным в openai SDK экспоненциальным backoff (0.5 → 8 с). Обрывы

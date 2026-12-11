@@ -4,26 +4,20 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Нет backend/tests/conftest.py и pytest-конфига с pythonpath в репозитории (см.
-# tests/agent/test_langgraph_agent.py) — добавляем корень backend и эту директорию
-# в sys.path, как делают уже существующие тесты агента.
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pytest
 
-import pytest  # noqa: E402
+from agent.interfaces import AgentSummaryResult, Tools, TransactionFilter
+from agent.langgraph_agent import LangGraphAgent
+from core.llm import LLM, ToolCall, ToolCallResult
+from core.prompts import PromptReader
+from core.schemas import Category, Status, Transaction
+from core.settings import Settings
 
-from agent.interfaces import AgentSummaryResult, Tools, TransactionFilter  # noqa: E402
-from agent.langgraph_agent import LangGraphAgent  # noqa: E402
-from core.llm import LLM, ToolCall, ToolCallResult  # noqa: E402
-from core.prompts import PromptReader  # noqa: E402
-from core.schemas import Category, Status, Transaction  # noqa: E402
-from core.settings import Settings  # noqa: E402
-
-from mock_tools import FixtureTools, load_fixture_transactions  # noqa: E402
-from framework import GradeResult, RunStore, check_thresholds  # noqa: E402
-from graders import GroundingVerdict, RefusalVerdict, answer_contains_value  # noqa: E402
-from mock_tools import RecordingTools  # noqa: E402
-from runner import (  # noqa: E402
+from tests.eval.agent.mock_tools import FixtureTools, load_fixture_transactions
+from tests.eval.framework import GradeResult, RunStore, check_thresholds
+from tests.eval.agent.graders import GroundingVerdict, RefusalVerdict, answer_contains_value
+from tests.eval.agent.mock_tools import RecordingTools
+from tests.eval.agent.runner import (
     THRESHOLDS,
     EvalItem,
     agent_metrics,
@@ -80,8 +74,8 @@ def test_uses_mock_tools_only():
     """Прогон мини-пайплайна не должен импортировать backend.analytics/backend.ingestion."""
     # Other tests may already have imported these modules in the pytest process.
     subprocess.run(
-        [sys.executable, "-B", "-c", "import test_eval_pipeline as test; test._assert_mock_tools_only()"],
-        cwd=Path(__file__).resolve().parent,
+        [sys.executable, "-B", "-c", "import tests.eval.agent.test_eval_pipeline as test; test._assert_mock_tools_only()"],
+        cwd=Path(__file__).resolve().parents[3],
         check=True,
     )
 
@@ -287,7 +281,7 @@ def test_computes_hallucination_and_refusal_metrics():
 
 
 def test_grounding_judge_flags_invented_number():
-    from framework import RunResult, ToolCall
+    from tests.eval.framework import RunResult, ToolCall
 
     grader = build_graders(RuleJudgeLLM())[1]
     case = item("h1", "Сколько я потратил?", expected_value=100.0)
@@ -323,7 +317,7 @@ def test_judge_sees_tool_results_and_trajectory_is_recorded():
 
 
 def test_run_store_and_judge_cache_make_second_run_free(tmp_path):
-    from framework import DiskCache
+    from tests.eval.framework import DiskCache
 
     cases = [item("c1", "Есть ли дубли?", expected_value=0.0)]
     judge_llm = RuleJudgeLLM()
@@ -439,7 +433,7 @@ def test_judge_calibration_dataset_is_well_formed():
 
 def test_grounding_judge_accepts_history_restored_from_run_store(tmp_path):
     """Регрессия: после RunStore.get `meta["history_tool_calls"]` — список словарей, а не ToolCall."""
-    from framework import RunResult, ToolCall
+    from tests.eval.framework import RunResult, ToolCall
 
     store = RunStore("h", tmp_path)
     store.put(
@@ -455,3 +449,20 @@ def test_grounding_judge_accepts_history_restored_from_run_store(tmp_path):
     grader = build_graders(RuleJudgeLLM())[1]
     graded = asyncio.run(grader.grade(item("a", "А в январе?", expected_value=3200.0), restored))
     assert graded.passed
+
+
+def test_judge_llm_uses_judge_settings_and_falls_back_to_agent():
+    from core.llm import OpenAiCompatibleLLM
+    from tests.eval.agent.runner import judge_llm_from
+
+    base = dict(llm_base_url="http://agent", llm_api_key="a", llm_model="agent-model")
+    judge = judge_llm_from(
+        Settings(_env_file=None, **base, judge_llm_base_url="http://judge", judge_llm_api_key="j", judge_llm_model="judge-model")
+    )
+    assert isinstance(judge, OpenAiCompatibleLLM)
+    assert judge._settings.llm_model == "judge-model" and judge._settings.llm_base_url == "http://judge"
+
+    assert judge_llm_from(Settings(_env_file=None, **base))._settings.llm_model == "agent-model"
+
+    with pytest.raises(ValueError):
+        judge_llm_from(Settings(_env_file=None, **base, judge_llm_model="judge-model"))
