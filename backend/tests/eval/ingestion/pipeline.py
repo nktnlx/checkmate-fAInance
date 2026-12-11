@@ -1,8 +1,7 @@
 # TODO (Даниил, задача B.7): здесь нужно реализовать eval-пайплайн воркфлоу импорта.
 #
-# Использовать подготовленную инфраструктуру из `tests/eval/framework` (интерфейсы
-# перенесены из ДЗ 3: `Grader`/`GradeResult`, `RunResult`, `run_eval`/`EvalReport`,
-# `check_thresholds`, `DiskCache`/`RunStore`, при необходимости `LLMJudge` и
+# Использовать подготовленную инфраструктуру из `tests/eval/framework` (`Grader`/`GradeResult`, `RunResult`,
+# `run_eval`/`EvalReport`, `check_thresholds`, `DiskCache`/`RunStore`, при необходимости `LLMJudge` и
 # `calibrate`/`cohen_kappa`). Образец устройства — `tests/eval/agent`.
 #
 # Что считать (docs/checkpoint-1.md, «План оценки»):
