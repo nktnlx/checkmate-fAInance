@@ -8,7 +8,9 @@ from hashlib import blake2b
 from itertools import groupby
 from pathlib import Path
 from statistics import median
+from typing import TypedDict
 
+from langgraph.graph import END, START, StateGraph
 from openai import APIError
 from pydantic import BaseModel
 
@@ -121,6 +123,16 @@ def transaction_labels(rows: list[Row], merchants: list[str | None], categories:
     return [[label for label in Label if label in row_labels] for row_labels in labels]
 
 
+class _ImportState(TypedDict, total=False):
+    file_bytes: bytes
+    filename: str
+    rows: list[Row]
+    ids: list[str]
+    categories: list[Category | None]
+    unknown: dict[tuple[str, str], list[int]]
+    transactions: list[Transaction]
+
+
 class WorkflowIngestion(Ingestion):
     """Разбор CSV/PDF → нормализованные операции с категорией и метками."""
 
@@ -129,7 +141,27 @@ class WorkflowIngestion(Ingestion):
         self._settings = settings
         self._system_prompt = prompt_reader.read(SYSTEM_PROMPT_PATH)
 
-    async def _categories(self, rows: list[Row]) -> list[Category]:
+        graph = StateGraph(_ImportState)
+        graph.add_node("read", self._read)
+        graph.add_node("rules", self._rules)
+        graph.add_node("classify", self._classify)
+        graph.add_node("assemble", self._assemble)
+        graph.add_edge(START, "read")
+        graph.add_edge("read", "rules")
+        graph.add_conditional_edges("rules", lambda state: "classify" if state["unknown"] else "assemble",
+                                    ["classify", "assemble"])
+        graph.add_edge("classify", "assemble")
+        graph.add_edge("assemble", END)
+        self._graph = graph.compile()
+
+    @staticmethod
+    async def _read(state: _ImportState) -> _ImportState:
+        rows = await asyncio.to_thread(read_statement, state["file_bytes"], state["filename"])
+        return {"rows": rows, "ids": transaction_ids(rows)}
+
+    @staticmethod
+    def _rules(state: _ImportState) -> _ImportState:
+        rows = state["rows"]
         categories = [category_by_rules(row) for row in rows]
         unknown: dict[tuple[str, str], list[int]] = defaultdict(list)
         for index, (row, category) in enumerate(zip(rows, categories, strict=True)):
@@ -138,6 +170,11 @@ class WorkflowIngestion(Ingestion):
                 if hint:
                     direction = "credit" if row.amount > 0 else "debit"
                     unknown[hint, direction].append(index)
+        return {"categories": categories, "unknown": dict(unknown)}
+
+    async def _classify(self, state: _ImportState) -> _ImportState:
+        categories = state["categories"].copy()
+        unknown = state["unknown"]
         hints = list(unknown)
         for start in range(0, len(hints), MODEL_BATCH_SIZE):
             batch = dict(enumerate(hints[start:start + MODEL_BATCH_SIZE]))
@@ -160,18 +197,23 @@ class WorkflowIngestion(Ingestion):
                         continue
                     for index in unknown[hint]:
                         categories[index] = category
-        return [category or Category.OTHER for category in categories]
+        return {"categories": categories}
 
-    async def parse(self, file_bytes: bytes, filename: str) -> list[Transaction]:
-        rows = await asyncio.to_thread(read_statement, file_bytes, filename)
-        ids = transaction_ids(rows)
-        categories = await self._categories(rows)
+    @staticmethod
+    def _assemble(state: _ImportState) -> _ImportState:
+        rows, ids = state["rows"], state["ids"]
+        categories = [category or Category.OTHER for category in state["categories"]]
         merchants = [None if category in NON_MERCHANT_CATEGORIES else merchant_name(row.description)
                      for row, category in zip(rows, categories, strict=True)]
         labels = transaction_labels(rows, merchants, categories)
-        return [
+        transactions = [
             Transaction(id=identifier, date=row.moment.date().isoformat(), description=row.description,
                         merchant=merchant, amount=float(row.amount), currency=row.currency, mcc=row.mcc,
                         category=category, status=row.status, labels=row_labels)
             for row, identifier, merchant, category, row_labels in zip(rows, ids, merchants, categories, labels, strict=True)
         ]
+        return {"transactions": transactions}
+
+    async def parse(self, file_bytes: bytes, filename: str) -> list[Transaction]:
+        result = await self._graph.ainvoke({"file_bytes": file_bytes, "filename": filename})
+        return result["transactions"]
