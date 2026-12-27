@@ -840,6 +840,10 @@ SEMANTIC_GUARDRAILS: frozenset[Guardrail] = frozenset(
     }
 )
 
+# Нарушение здесь — ошибка в числах, а не в сути ответа: агент получает замечание
+# и один раз исправляет черновик, прежде чем вместо ответа уйдёт отказ.
+NUMERIC_GUARDRAILS: frozenset[Guardrail] = frozenset({g1_grounding, g9_aggregation})
+
 
 def run_guardrails(ctx: dict, guardrails: Iterable[Guardrail] = ALL_GUARDRAILS) -> GuardrailResult:
     """Run every guardrail and merge their violations into one GuardrailResult."""

@@ -15,6 +15,7 @@ from agent import calculator
 from agent.answer_review import AnswerReviewer
 from agent.guardrails import (
     ALL_GUARDRAILS,
+    NUMERIC_GUARDRAILS,
     SEMANTIC_GUARDRAILS,
     validate_tool_call,
 )
@@ -217,6 +218,8 @@ class _GraphState(TypedDict, total=False):
     pending_tool_call_id: str | None
     answer: str | None
     steps: list[dict] | None
+    # Черновик этого вопроса уже возвращался модели на исправление чисел (см. _correct_numbers).
+    corrected: bool
     # Гардрейл-ориентированная история хода (не путать с history выше — это
     # LLM-транскрипт для промпта): по ходу на вопрос, {question, answer,
     # tool_calls, refused}, см. guardrails.py docstring про опциональный ключ
@@ -362,7 +365,7 @@ class LangGraphAgent(Agent):
         return {"role": "user", "content": content}
 
     async def _finalize(self, state: _GraphState, history: list[dict], draft_answer: str) -> dict:
-        """Run the guardrails before answering; a violation replaces the draft with a refusal."""
+        """Run the guardrails before answering; wrong numbers get one correction, other violations become a refusal."""
 
         context = {
             "question": state.get("question", ""),
@@ -376,6 +379,13 @@ class LangGraphAgent(Agent):
             # галлюцинацией.
             "history": state.get("turn_summaries", []),
         }
+
+        if not state.get("corrected"):
+            problems = [
+                v.message for g in self._guardrails if g in NUMERIC_GUARDRAILS for v in g(context).violations
+            ]
+            if problems:
+                return await self._correct_numbers(state, history, draft_answer, problems)
 
         # Один вызов LLM на ответ, и только если среди гардрейлов есть смысловые.
         needs_review = bool(draft_answer) and any(g in SEMANTIC_GUARDRAILS for g in self._guardrails)
@@ -420,6 +430,23 @@ class LangGraphAgent(Agent):
             "pending_tool": None,
             "turn_summaries": turn_summaries,
         }
+
+    async def _correct_numbers(
+        self, state: _GraphState, history: list[dict], draft_answer: str, problems: list[str]
+    ) -> dict:
+        """Return the draft to the model once with the number errors found; the new draft is checked from scratch."""
+        logger.info("черновик возвращён на исправление чисел: %s", "; ".join(problems))
+        notice = {
+            "role": "system",
+            "content": (
+                f"Черновик не отправлен пользователю, в нём ошибки: {'; '.join(problems)}. "
+                "Посчитай эти числа через calculate или убери их, если без них ответ полный, и напиши "
+                "ответ заново целиком. Замечание и черновик не упоминай: пользователь их не видел."
+            ),
+        }
+        corrected = history + [{"role": "assistant", "content": draft_answer}, notice]
+        update = await self._llm_node({**state, "history": corrected, "corrected": True})
+        return {"history": corrected, "corrected": True, **update}
 
     def _route_after_llm(self, state: _GraphState) -> str:
         return "tool" if state.get("pending_tool") else END
@@ -555,6 +582,7 @@ class LangGraphAgent(Agent):
                 "rounds": 0,
                 "question": question,
                 "tool_calls": [],
+                "corrected": False,
                 "turn_summaries": prior_turn_summaries,
             }
 

@@ -691,3 +691,50 @@ def test_refusal_recognized_by_review_is_remembered_for_next_turn():
     assert first.answer == "Это не ко мне."
     second = asyncio.run(agent.ask("вопрос по выписке", thread_id=first.thread_id))
     assert second.answer == _REFUSAL_TEXT["G8"]
+
+
+# --- Исправление чисел перед отказом (NUMERIC_GUARDRAILS) ---
+
+
+def test_ungrounded_number_is_corrected_via_calculate():
+    rows = [make_transaction(amount=-999.0)]
+    llm = FakeLLM([
+        tool("get_transactions", filter={}),
+        text("Netflix: 11988 ₽ в год"),
+        tool("calculate", expressions=["999 * 12"]),
+        text("Netflix: 11988 ₽ в год"),
+    ])
+    agent = make_agent(FakeTools(rows), llm, guardrails=ALL_GUARDRAILS)
+
+    result = asyncio.run(agent.ask("Сколько на Netflix?"))
+
+    assert result.answer == "Netflix: 11988 ₽ в год"
+    assert [step.tool for step in result.steps] == ["get_transactions", "calculate"]
+    assert "11988" in llm.calls[2]["messages"][-2]["content"]
+    assert len(llm.review_calls) == 1
+
+
+def test_number_still_ungrounded_after_correction_is_refused():
+    llm = FakeLLM([tool("get_transactions", filter={}), text("Всего 777 ₽"), text("Всего 778 ₽")])
+    agent = make_agent(FakeTools([make_transaction()]), llm, guardrails=ALL_GUARDRAILS)
+
+    assert asyncio.run(agent.ask("Сколько?")).answer == _REFUSAL_TEXT["G1"]
+    assert len(llm.calls) == 3
+
+
+def test_each_question_gets_its_own_correction():
+    llm = FakeLLM([text("777 ₽"), text("Нет данных"), text("888 ₽"), text("Данных нет")])
+    agent = make_agent(FakeTools([]), llm, guardrails=ALL_GUARDRAILS)
+
+    first = asyncio.run(agent.ask("Сколько?"))
+    second = asyncio.run(agent.ask("А теперь?", thread_id=first.thread_id))
+    assert (first.answer, second.answer) == ("Нет данных", "Данных нет")
+
+
+def test_number_is_corrected_after_budget_is_exhausted():
+    llm = FakeLLM([tool("get_transactions", filter={}), "Всего 777 ₽", "Одна операция на 123.45 ₽"])
+    agent = make_agent(
+        FakeTools([make_transaction()]), llm, make_settings(max_tool_calls=1), guardrails=ALL_GUARDRAILS
+    )
+
+    assert asyncio.run(agent.ask("Сколько?")).answer == "Одна операция на 123.45 ₽"
