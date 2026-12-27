@@ -1,6 +1,8 @@
 **/__pycache__
 **/*.pyc
 backend/.venv
+# Ключи не должны попадать в образ: настройки передаёт docker-compose.yml (env_file).
+**/.env
 frontend/node_modules
 frontend/dist
 .git
