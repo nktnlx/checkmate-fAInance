@@ -62,7 +62,7 @@
 - **Frontend** — TypeScript, Vite, IndexedDB, [pnpm](https://pnpm.io/)
 - **Docker** — единая сборка, бэкенд отдаёт собранный фронт как статику
 
-## Быстрый старт
+## Запуск
 
 Приложению нужен доступ к любому OpenAI-совместимому провайдеру LLM. Создайте файл с настройками и впишите
 в него `LLM_BASE_URL`, `LLM_API_KEY` и `LLM_MODEL`:
@@ -84,6 +84,17 @@ docker compose up --build
 и `cd frontend && pnpm install`, команды запуска — в [CLAUDE.md](CLAUDE.md). Бэкенду вне Docker нужен
 Redis Stack (`docker compose up redis`) и `REDIS_URL=redis://localhost:6379` в `backend/.env`.
 
+## Деплой
+
+При пуше в `main` GitHub Actions ([ci-cd.yml](.github/workflows/ci-cd.yml)) прогоняет тесты, собирает образ в GHCR
+и запускает его на сервере. На pull request идут только тесты. Eval в CI не входит.
+
+- Новый сервер готовит [deploy/setup-server.sh](deploy/setup-server.sh). Настройки LLM лежат на сервере в
+  `/opt/checkmate/.env`, формат — как у `backend/.env`.
+- Снаружи стоит Caddy: он сам получает и продлевает сертификат Let's Encrypt, в том числе на IP-адрес без домена.
+- В настройках Actions нужны секрет `DEPLOY_SSH_KEY` и переменные `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS`.
+- Чтобы откатиться, перезапустите в Actions workflow нужного коммита.
+
 ## Как пользоваться
 
 1. Загрузите выписку в CSV или PDF. Поддерживаются дебетовые карты и платёжные счета Сбера, Т-Банк и формат
@@ -97,19 +108,6 @@ Redis Stack (`docker compose up redis`) и `REDIS_URL=redis://localhost:6379` в
 4. Чтобы сменить выписку, сбросьте текущую на дашборде. Выписка хранится в вашем браузере. Описания, которые не
    распознали правила, вопросы и нужные для ответа операции уходят провайдеру LLM, а история диалога вместе с этими
    операциями лежит на сервере в Redis, пока диалог активен, и ещё 30 минут.
-
-### UI-демо без бэкенда и LLM
-
-Чтобы посмотреть интерфейс с синтетической выпиской и имитацией чата, соберите отдельный UI-only образ:
-
-```bash
-cd frontend
-docker build -f Dockerfile.ui -t checkmate-ui-demo .
-docker run --rm -p 8080:80 checkmate-ui-demo
-```
-
-Откройте [localhost:8080/?demo=1](http://localhost:8080/?demo=1). В этом режиме файл не отправляется,
-а ответы чата имитируются; для остановки нажмите `Ctrl+C`.
 
 ## Качество
 
@@ -137,8 +135,6 @@ Eval импорта прогнан 27 декабря 2026, eval агента —
 | Регулярные платежи, F1 | 0.67 | ≥ 0.66 |
 | Дубли, F1 | 1.00 | ≥ 1.00 |
 | Аномалии, F1 | 1.00 | ≥ 1.00 |
-
-Слабое место — подписки: код находит 27% размеченных (recall 0.27).
 
 Как запускать, ограничения и разбор ошибок — в [backend/tests/eval/README.md](backend/tests/eval/README.md).
 
