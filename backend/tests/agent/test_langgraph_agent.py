@@ -383,7 +383,7 @@ def test_unknown_tool_name_is_recoverable():
     assert tool_turns and "неизвестный тул" in tool_turns[0]["content"]
 
 
-# --- Гардрейлы: generic точка вызова (F3 реализует сами проверки, не эта фаза) ---
+# --- Guardrails: generic call site tests (the checks themselves live in guardrails.py) ---
 
 
 def _fake_guardrail_always_passes(context: dict) -> GuardrailResult:

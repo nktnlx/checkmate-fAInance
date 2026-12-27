@@ -451,10 +451,9 @@ _FILTER_KEYS = {
 _ALIASES = {"dateFrom": "date_from", "dateTo": "date_to", "orderBy": "order_by", "orderDir": "order_dir"}
 _QUERY_KEYS = {"group_by", "metric", "groupBy"}
 _WRAPPER_KEYS = {"filter", "query"}
-# Не часть схемы filter/query — это опция рендеринга ответа тула (F2.4, DETAILED/
-# CONCISE), которую langgraph_agent.py кладёт в tool_calls[i]["args"] рядом с
-# filter/query. G4 валидирует только filter/query, этот ключ ей не принадлежит
-# и не должен считаться "неизвестным параметром".
+# Not part of the filter/query schema — it's a tool-response rendering option (DETAILED/
+# CONCISE) that langgraph_agent.py adds to tool_calls[i]["args"] alongside filter/query.
+# G4 only validates filter/query, so this key must not be flagged as unknown.
 _NON_FILTER_TOP_LEVEL_KEYS = {"response_format"}
 
 
@@ -695,7 +694,7 @@ def validate_tool_call(tool: Any, args: Any) -> list[str]:
 
 
 def g4_tool_args(ctx: dict) -> GuardrailResult:
-    """G4: validate each tool call's filter/query values against the F1 schema."""
+    """G4: validate each tool call's filter/query values against the TransactionFilter/SummaryQuery schema."""
     messages = []
     for i, call in enumerate(_tool_calls(ctx)):
         for err in validate_tool_call(call.get("tool"), call.get("args")):
