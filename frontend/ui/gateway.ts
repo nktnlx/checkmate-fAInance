@@ -57,11 +57,29 @@ export interface AgentSummaryResult {
   values: Record<string, number>;
 }
 
+// Шаг «Как посчитано»: настоящий вызов тула агентом (зеркало ChatStep из
+// backend/orchestrator/interfaces.py; формат result по тулам — docs/conventions.md).
+export type ChatStep =
+  | { tool: "get_transactions"; args: { filter: TransactionFilter }; result: { count: number } }
+  | {
+      tool: "get_summary";
+      args: { filter: TransactionFilter; query: SummaryQuery };
+      result: Record<string, number>;
+    }
+  | { tool: "calculate"; args: { expressions: string[] }; result: Record<string, number> };
+
+export interface ChatAnswer {
+  text: string;
+  // null — показывать нечего (отказ, ответ не по данным); [] — ответ построен
+  // на данных предыдущих ответов диалога, новых запросов не было.
+  steps: ChatStep[] | null;
+}
+
 export interface Gateway {
   importStatement(file: File): Promise<Transaction[]>;
   getTransactions(filter?: TransactionFilter): Promise<Transaction[]>;
   getSummary(filter?: TransactionFilter): Promise<SummaryResult>;
-  askChat(question: string): Promise<string>;
+  askChat(question: string): Promise<ChatAnswer>;
   // Сбрасывает текущую выписку и чат вне загрузки новой: обрывает зависший
   // askChat (если есть), чистит IndexedDB/chatSession и уведомляет бэкенд,
   // чтобы он прервал обработку текущего треда, если она ещё идёт — иначе её
@@ -84,6 +102,7 @@ export interface KeyValueStore {
 export interface ChatMessage {
   kind: "user" | "answer";
   text: string;
+  steps?: ChatStep[] | null;
 }
 
 // Зеркало backend Settings.thread_ttl_seconds (скользящее окно неактивности

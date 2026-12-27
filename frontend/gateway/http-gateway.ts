@@ -1,11 +1,12 @@
 import type { ChatSessionStore } from "../storage/chat-session-store";
-import type { Gateway, SummaryResult, Transaction, TransactionFilter } from "../ui/gateway";
+import type { ChatAnswer, ChatStep, Gateway, SummaryResult, Transaction, TransactionFilter } from "../ui/gateway";
 import type { ToolRunner } from "./interfaces";
 
 interface ChatResponse {
   status: "need_data" | "done";
   thread_id: string;
   answer?: string;
+  steps?: ChatStep[] | null;
   tool?: string;
   tool_args?: Record<string, unknown>;
 }
@@ -99,7 +100,7 @@ export class HttpGateway implements Gateway {
     };
   }
 
-  async askChat(question: string): Promise<string> {
+  async askChat(question: string): Promise<ChatAnswer> {
     const controller = new AbortController();
     this.chatAbortController = controller;
 
@@ -120,7 +121,7 @@ export class HttpGateway implements Gateway {
       }
 
       this.chatSession.saveThreadId(response.thread_id);
-      return response.answer ?? "";
+      return { text: response.answer ?? "", steps: response.steps ?? null };
     } finally {
       if (this.chatAbortController === controller) {
         this.chatAbortController = null;

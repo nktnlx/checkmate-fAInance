@@ -1,4 +1,4 @@
-import type { Gateway, SummaryResult, Transaction, TransactionFilter } from "./gateway";
+import type { ChatAnswer, ChatStep, Gateway, SummaryResult, Transaction, TransactionFilter } from "./gateway";
 
 const DEMO_TRANSACTIONS: Transaction[] = [
   {
@@ -183,9 +183,10 @@ export class DemoGateway implements Gateway {
     return { byCategory, byMonth };
   }
 
-  async askChat(question: string): Promise<string> {
+  async askChat(question: string): Promise<ChatAnswer> {
     const normalized = question.toLocaleLowerCase("ru-RU");
     let answer: string;
+    let step: ChatStep;
 
     if (normalized.includes("подпис")) {
       const subscriptions = DEMO_TRANSACTIONS.filter((transaction) =>
@@ -194,17 +195,31 @@ export class DemoGateway implements Gateway {
       answer = `В примере найдена подписка: ${subscriptions
         .map((transaction) => transaction.merchant ?? transaction.description)
         .join(", ")}.`;
+      step = {
+        tool: "get_transactions",
+        args: { filter: { label: "subscription" } },
+        result: { count: subscriptions.length },
+      };
     } else if (normalized.includes("продукт") || normalized.includes("еда")) {
       const groceries = DEMO_TRANSACTIONS.filter(
         (transaction) => transaction.category === "groceries" && transaction.status === "completed",
       );
       const total = groceries.reduce((sum, transaction) => sum + transaction.amount, 0);
       answer = `В примере на продукты потрачено ${Math.abs(total).toLocaleString("ru-RU")} ₽.`;
+      step = {
+        tool: "get_summary",
+        args: { filter: { category: "groceries" }, query: { group_by: "none", metric: "sum" } },
+        result: { total },
+      };
     } else {
       answer = `В демо-выписке ${DEMO_TRANSACTIONS.length} операций за январь и февраль 2026 года.`;
+      step = { tool: "get_transactions", args: { filter: {} }, result: { count: DEMO_TRANSACTIONS.length } };
     }
 
-    return `${answer}\n\nДемонстрационный ответ: настоящий агент и LLM не вызываются.`;
+    return {
+      text: `${answer}\n\nДемонстрационный ответ: настоящий агент и LLM не вызываются.`,
+      steps: [step],
+    };
   }
 
   private copyTransactions(transactions: Transaction[]): Transaction[] {
