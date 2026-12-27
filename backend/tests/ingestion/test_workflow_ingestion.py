@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.dependencies import get_orchestrator
 from app.main import create_app
+from core.llm import ToolCall, ToolCallArgumentsError, ToolCallResult
 from core.prompts import PromptReader
 from core.schemas import Category, Label, Status
 from ingestion.statement_parsing import StatementError
@@ -30,9 +31,10 @@ class CategoryLLM:
         self.category = category
         self.requests = []
 
-    async def complete(self, messages, response_format=None):
+    async def complete_with_tools(self, messages, tools):
         self.requests.append(messages)
-        return response_format(categories={key: self.category for key in json.loads(messages[-1]["content"])})
+        categories = {key: self.category.value for key in json.loads(messages[-1]["content"])}
+        return ToolCallResult(tool_call=ToolCall(tools[0]["function"]["name"], {"categories": categories}))
 
 
 def workflow(llm=None):
@@ -154,6 +156,37 @@ def test_category_fallback_can_use_new_category_only_for_matching_direction():
     credit, debit = asyncio.run(workflow(llm).parse(text.encode(), "card.csv"))
     assert (credit.category, debit.category) == (Category.OTHER_INCOME, Category.OTHER)
     assert [hint["direction"] for hint in json.loads(llm.requests[0][-1]["content"]).values()] == ["credit", "debit"]
+
+
+@pytest.mark.parametrize("reply", [
+    ToolCallResult(text='{"0": "health"}'),
+    ToolCallResult(tool_call=ToolCall("submit_categories", {"0": "health"})),
+    ToolCallResult(tool_call=ToolCall("submit_categories", {"categories": {"0": "нет такой"}})),
+    ToolCallArgumentsError("submit_categories", "{"),
+], ids=["text", "wrong_shape", "unknown_category", "broken_json"])
+def test_import_survives_malformed_model_reply(reply):
+    class BrokenLLM:
+        async def complete_with_tools(self, messages, tools):
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+    text = "Дата операции;Сумма операции;Валюта операции;Описание\n04.09.2026;-500,00;RUB;Ветклиника Лапа\n"
+    [operation] = asyncio.run(workflow(BrokenLLM()).parse(text.encode(), "card.csv"))
+    assert operation.category == Category.OTHER
+
+
+def test_malformed_model_reply_is_retried_once():
+    class FlakyLLM(CategoryLLM):
+        async def complete_with_tools(self, messages, tools):
+            reply = await super().complete_with_tools(messages, tools)
+            return ToolCallResult(text="health") if len(self.requests) == 1 else reply
+
+    llm = FlakyLLM(Category.HEALTH)
+    text = "Дата операции;Сумма операции;Валюта операции;Описание\n04.09.2026;-500,00;RUB;Ветклиника Лапа\n"
+    [operation] = asyncio.run(workflow(llm).parse(text.encode(), "card.csv"))
+    assert operation.category == Category.HEALTH
+    assert len(llm.requests) == 2
 
 
 def test_two_similar_payments_remain_and_receive_duplicate_label():

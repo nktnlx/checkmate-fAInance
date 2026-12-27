@@ -4,9 +4,10 @@ import asyncio
 import hashlib
 import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
-from core.llm import OpenAiCompatibleLLM
+from core.llm import OpenAiCompatibleLLM, ToolCall, ToolCallResult
 from core.prompts import PromptReader
 from core.settings import Settings
 from ingestion.workflow_ingestion import WorkflowIngestion
@@ -22,14 +23,15 @@ class CachedClassifier:
         self.cache = cache
         self.model_key = model_key
 
-    async def complete(self, messages, response_format):
-        key = DiskCache.key(self.model_key, messages, response_format.model_json_schema())
+    async def complete_with_tools(self, messages, tools):
+        key = DiskCache.key(self.model_key, messages, tools)
 
         async def request():
-            response = await self.llm.complete(messages, response_format=response_format)
-            return response.model_dump(mode="json")
+            return asdict(await self.llm.complete_with_tools(messages, tools=tools))
 
-        return response_format.model_validate(await self.cache.get_or_call(key, request))
+        saved = await self.cache.get_or_call(key, request)
+        call = saved["tool_call"]
+        return ToolCallResult(tool_call=ToolCall(**call) if call else None, text=saved["text"])
 
 
 def run_key(model_key, cases):

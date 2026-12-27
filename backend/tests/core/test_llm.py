@@ -174,7 +174,7 @@ def test_complete_with_tools_raises_on_malformed_arguments():
 class _FlakyProvider:
     """A local OpenAI-compatible server returning 500 for the first `failures` requests, then a normal response."""
 
-    def __init__(self, failures: int):
+    def __init__(self, failures: int, content: str = "ok"):
         import json
         import threading
         from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -198,7 +198,7 @@ class _FlakyProvider:
                         "created": 0,
                         "model": "m",
                         "choices": [
-                            {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}
+                            {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": content}}
                         ],
                         "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
                     }
@@ -254,6 +254,22 @@ def test_llm_gives_up_after_max_retries():
         provider.close()
 
     assert provider.requests == 2  # первая попытка + один повтор
+
+
+def test_off_schema_reply_from_provider_raises_structured_output_error():
+    """Regression: with a real ChatOpenAI, fenced JSON fails inside ainvoke itself, before parsed=None is ever returned."""
+    from core.llm import StructuredOutputError
+
+    reply = '```json\n{"category": "еда"}\n```'
+    provider = _FlakyProvider(failures=0, content=reply)
+    try:
+        llm = OpenAiCompatibleLLM(_settings_for(provider.url, retries=0))
+        with pytest.raises(StructuredOutputError) as exc_info:
+            asyncio.run(llm.complete([{"role": "user", "content": "hi"}], response_format=_Category))
+    finally:
+        provider.close()
+
+    assert exc_info.value.raw_content == reply
 
 
 def test_llm_max_retries_defaults_to_five():

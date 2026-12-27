@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_openai import ChatOpenAI
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from core.settings import Settings
 
@@ -109,9 +109,16 @@ class OpenAiCompatibleLLM(LLM):
             # include_raw=True — без него при неудачном парсинге долетает только
             # исключение парсера, без доступа к сырому ответу модели, который
             # нужен для StructuredOutputError.raw_content.
-            outcome = await self._model.with_structured_output(response_format, include_raw=True).ainvoke(
-                messages, **params
-            )
+            try:
+                outcome = await self._model.with_structured_output(response_format, include_raw=True).ainvoke(
+                    messages, **params
+                )
+            except ValidationError as e:
+                # Если провайдер игнорирует схему, openai SDK падает на разборе ещё внутри
+                # запроса, мимо include_raw. Сырой ответ остаётся только в самой ошибке.
+                content = str(e.errors()[0]["input"])
+                logger.warning("llm вернул ответ не по схеме %s: %r", response_format.__name__, content)
+                raise StructuredOutputError(content) from e
             raw = outcome["raw"]
             latency_seconds = time.monotonic() - started_at
             response: str | BaseModel = outcome["parsed"]
