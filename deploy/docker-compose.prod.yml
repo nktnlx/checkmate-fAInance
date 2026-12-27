@@ -1,0 +1,61 @@
+# Прод на сервере: образ собирает GitHub Actions (.github/workflows/ci-cd.yml), здесь он только запускается.
+# Локальный запуск со сборкой — docker-compose.yml в корне.
+name: checkmate
+
+services:
+  app:
+    # Workflow пишет IMAGE и SITE_ADDRESS в deploy.env рядом с этим файлом.
+    image: ${IMAGE:?}
+    # Ключи LLM лежат только на сервере: /opt/checkmate/.env
+    env_file: .env
+    environment:
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  # Единственная точка входа снаружи: HTTPS и редирект с HTTP.
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - SITE_ADDRESS=${SITE_ADDRESS:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Сертификаты: без тома каждый новый контейнер запрашивал бы их заново и упёрся бы в лимиты.
+      - caddy-data:/data
+    depends_on:
+      - app
+    restart: unless-stopped
+    logging: *logging
+
+  # Порт наружу не публикуется: в Redis лежат диалоги с операциями, а порты Docker открывает в обход ufw.
+  redis:
+    image: redis/redis-stack-server:latest
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  redis-data:
+  caddy-data:

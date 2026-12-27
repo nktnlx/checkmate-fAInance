@@ -84,6 +84,17 @@ docker compose up --build
 и `cd frontend && pnpm install`, команды запуска — в [CLAUDE.md](CLAUDE.md). Бэкенду вне Docker нужен
 Redis Stack (`docker compose up redis`) и `REDIS_URL=redis://localhost:6379` в `backend/.env`.
 
+## Деплой
+
+При пуше в `main` GitHub Actions ([ci-cd.yml](.github/workflows/ci-cd.yml)) прогоняет тесты, собирает образ в GHCR
+и запускает его на сервере. На pull request идут только тесты. Eval в CI не входит.
+
+- Новый сервер готовит [deploy/setup-server.sh](deploy/setup-server.sh). Настройки LLM лежат на сервере в
+  `/opt/checkmate/.env`, формат — как у `backend/.env`.
+- Снаружи стоит Caddy: он сам получает и продлевает сертификат Let's Encrypt, в том числе на IP-адрес без домена.
+- В настройках Actions нужны секрет `DEPLOY_SSH_KEY` и переменные `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS`.
+- Чтобы откатиться, перезапустите в Actions workflow нужного коммита.
+
 ## Как пользоваться
 
 1. Загрузите выписку в CSV или PDF. Поддерживаются дебетовые карты и платёжные счета Сбера, Т-Банк и формат

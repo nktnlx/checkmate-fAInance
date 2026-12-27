@@ -19,12 +19,14 @@ checkmate-fAInance/
 │   ├── agent/          # Никита — чат-агент поверх тулов analytics
 │   ├── app/            # composition root + точка входа + тонкий слой роутов (см. ниже)
 │   ├── core/           # Settings, LLM (инкапсулирует rate-limit + логирование), schemas.py — общие модели (см. ниже)
-│   └── tests/          # юнит/интеграционные тесты; eval-пайплайны — в tests/eval/ (CI пока не настроен, запуск вручную)
+│   └── tests/          # юнит/интеграционные тесты; eval-пайплайны — в tests/eval/ (в CI не входят, запуск вручную)
 ├── frontend/
 │   ├── main.ts         # composition root фронта — собирает storage → gateway → ui (см. ниже)
 │   ├── ui/             # Александр — дашборд, чат UI, владеет интерфейсом Gateway (см. ниже)
 │   ├── gateway/        # Никита — HttpGateway реализует Gateway, владеет ToolRunner, весь HTTP и протокол чата
 │   └── storage/        # Никита — реализует ToolRunner, единственный модуль, который трогает IndexedDB
+├── deploy/             # прод: compose-файл, Caddy (HTTPS) и разовая подготовка сервера
+├── .github/workflows/  # CI/CD: тесты на PR, тесты и деплой при пуше в main
 └── docs/               # чекпоинты, архитектура, конвенции
 ```
 
