@@ -21,7 +21,8 @@ describe("DemoGateway", () => {
 
     expect(summary.byCategory.groceries).toBe(-3340);
     expect(summary.byMonth["2026-02"]).toBe(-25749);
-    expect(answer).toContain(`3\u00a0340`);
-    expect(answer).toContain("LLM не вызываются");
+    expect(answer.text).toContain(`3\u00a0340`);
+    expect(answer.text).toContain("LLM не вызываются");
+    expect(answer.steps?.[0].result).toEqual({ total: -3340 });
   });
 });

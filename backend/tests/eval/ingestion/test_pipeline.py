@@ -6,7 +6,8 @@ import pytest
 from tests.eval.framework import DiskCache, RunResult, RunStore
 from tests.eval.ingestion.live_eval import CachedClassifier
 from tests.eval.ingestion.pipeline import Case, ingestion_metrics, run_ingestion_eval
-from ingestion.workflow_ingestion import CategoryBatch
+from core.llm import ToolCall, ToolCallResult
+from ingestion.workflow_ingestion import SUBMIT_CATEGORIES_TOOL
 
 
 def test_metrics_from_saved_operations():
@@ -41,13 +42,13 @@ def test_classifier_cache(tmp_path):
     class Model:
         calls = 0
 
-        async def complete(self, messages, response_format):
+        async def complete_with_tools(self, messages, tools):
             self.calls += 1
-            return response_format(categories={"0": "cash"})
+            return ToolCallResult(tool_call=ToolCall("submit_categories", {"categories": {"0": "cash"}}))
 
     model = Model()
     for _ in range(2):
         llm = CachedClassifier(model, DiskCache(tmp_path / "cache.json"), "test")
-        result = asyncio.run(llm.complete([{"role": "user", "content": "ATM"}], CategoryBatch))
-        assert result.categories["0"] == "cash"
+        result = asyncio.run(llm.complete_with_tools([{"role": "user", "content": "ATM"}], [SUBMIT_CATEGORIES_TOOL]))
+        assert result.tool_call.arguments == {"categories": {"0": "cash"}}
     assert model.calls == 1

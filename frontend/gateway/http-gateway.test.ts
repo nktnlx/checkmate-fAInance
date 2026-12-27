@@ -97,6 +97,17 @@ describe("HttpGateway", () => {
     vi.unstubAllGlobals();
   });
 
+  it("askChat возвращает текст и шаги расчёта, а без steps в ответе — null", async () => {
+    const steps = [{ tool: "calculate", args: { expressions: ["1 + 2"] }, result: { "1 + 2": 3 } }];
+    vi.stubGlobal("fetch", jsonFetch({ status: "done", thread_id: "t", answer: "3", steps }));
+    expect(await gateway.askChat("Сколько?")).toEqual({ text: "3", steps });
+
+    vi.stubGlobal("fetch", jsonFetch({ status: "done", thread_id: "t", answer: "Нет" }));
+    expect(await gateway.askChat("Верни деньги")).toEqual({ text: "Нет", steps: null });
+
+    vi.unstubAllGlobals();
+  });
+
   it("importStatement вызывает clearStatement до сохранения новой выписки", async () => {
     chatSession.saveThreadId("old-thread");
     const fetchMock = vi.fn(async (path: unknown) => {

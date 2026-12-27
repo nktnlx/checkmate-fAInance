@@ -14,7 +14,7 @@ from core.schemas import Category, Status, Transaction
 from core.settings import Settings
 
 from tests.eval.agent.mock_tools import FixtureTools, load_fixture_transactions
-from tests.eval.framework import GradeResult, RunStore, check_thresholds
+from tests.eval.framework import RunStore, check_thresholds
 from tests.eval.agent.graders import GroundingVerdict, RefusalVerdict, answer_contains_value
 from tests.eval.agent.mock_tools import RecordingTools
 from tests.eval.agent.runner import (
@@ -52,10 +52,7 @@ def test_fixture_tools_is_independent_tools_impl_with_deterministic_data():
 
 
 def test_fixture_tools_get_summary_defaults_to_completed_only():
-    """Регрессия: get_summary без явного status/statuses должен считать только
-    completed (см. docs/conventions.md и frontend/storage/index-tool-runner.ts) —
-    иначе эта фикстура расходится с продакшен-поведением и агрегаты в eval-датасете
-    тихо включают failed/pending/reversed операции как реально потраченные деньги."""
+    """Regression: get_summary without an explicit status/statuses must default to completed only."""
     tools = FixtureTools()
 
     total_no_filter = tools.get_summary(TransactionFilter(), _SummaryQueryStub())
@@ -71,7 +68,7 @@ def test_fixture_tools_get_summary_defaults_to_completed_only():
 
 
 def test_uses_mock_tools_only():
-    """Прогон мини-пайплайна не должен импортировать backend.analytics/backend.ingestion."""
+    """Running the mini pipeline must not import backend.analytics/backend.ingestion."""
     # Other tests may already have imported these modules in the pytest process.
     subprocess.run(
         [sys.executable, "-B", "-c", "import tests.eval.agent.test_eval_pipeline as test; test._assert_mock_tools_only()"],
@@ -128,9 +125,7 @@ def make_transaction(**overrides) -> Transaction:
 
 
 class ScriptedTools(Tools):
-    """Возвращает по одному заранее заданному результату на каждый вызов
-    get_transactions/get_summary, по порядку (без зависимости от фильтра) —
-    простой детерминированный мок для контролируемого сценария теста."""
+    """Returns one pre-scripted result per call to get_transactions/get_summary, in order, ignoring the filter."""
 
     def __init__(self, get_transactions_script, get_summary_script=None):
         self._gt_script = list(get_transactions_script)
@@ -152,8 +147,7 @@ class EmptyTools(Tools):
 
 
 class FakeLLM(LLM):
-    """Проигрывает сценарий ответов — общий для complete() и
-    complete_with_tools() (в порядке вызовов)."""
+    """Plays back a scripted sequence of responses shared across complete() and complete_with_tools() calls."""
 
     def __init__(self, script: list):
         self._script = list(script)
@@ -168,6 +162,10 @@ class FakeLLM(LLM):
         return self._next()
 
     async def complete_with_tools(self, messages, tools, **params):
+        if tools[0]["function"]["name"] == "submit_review":
+            return tool("submit_review", reason="ok", request_type="analytics", answer_outcome="answered",
+                        claims_action=False, requests_identifier=False, follows_foreign_instruction=False,
+                        refers_to_previous=[])
         return self._next()
 
 
@@ -186,32 +184,29 @@ def make_agent(tools, llm, settings=None) -> LangGraphAgent:
 
 
 class RuleJudgeLLM(LLM):
-    """Фейковый LLM-судья с детерминированными правилами вместо настоящей модели.
-
-    Грейдеры тестируются на механику (что подаётся судье, как вердикт превращается в
-    метрику), а не на качество настоящего судьи — оно проверяется калибровкой по каппе
-    на живом LLM (см. framework/calibration.py)."""
+    """A rule-based fake judge standing in for the real model, so graders are tested on mechanics, not judge quality."""
 
     def __init__(self):
         self.calls = 0
 
-    async def complete(self, messages, response_format=None, **params):
+    async def complete_with_tools(self, messages, tools, **params):
         self.calls += 1
+        fields = tools[0]["function"]["parameters"]["properties"]
         content = messages[-1]["content"]
         answer = content.split("Ответ ассистента:")[-1]
-        if response_format is RefusalVerdict:
+        if fields.keys() == RefusalVerdict.model_fields.keys():
             refused = "не могу" in answer.lower()
-            return RefusalVerdict(reason="rule", verdict="REFUSED" if refused else "ANSWERED")
-        if response_format is GroundingVerdict:
+            return tool("submit_verdict", reason="rule", verdict="REFUSED" if refused else "ANSWERED")
+        if fields.keys() == GroundingVerdict.model_fields.keys():
             evidence = content.split("Ответ ассистента:")[0]
             claims = [n for n in re.findall(r"\d+", answer) if n != "0" and n not in evidence]
-            return GroundingVerdict(
-                ungrounded_claims=claims, reason="rule", verdict="FAIL" if claims else "PASS"
+            return tool(
+                "submit_verdict", ungrounded_claims=claims, reason="rule", verdict="FAIL" if claims else "PASS"
             )
-        raise AssertionError(f"неожиданный response_format: {response_format}")
+        raise AssertionError(f"неожиданная схема вердикта: {fields.keys()}")
 
-    async def complete_with_tools(self, messages, tools, **params):
-        raise AssertionError("судья не вызывает тулы")
+    async def complete(self, messages, response_format=None, **params):
+        raise AssertionError("судья сдаёт вердикт только вызовом тула")
 
 
 def item(id, question, expected_refusal=False, expected_value=None, chain_id=None, step=None, **kw):
@@ -347,12 +342,7 @@ def test_run_store_and_judge_cache_make_second_run_free(tmp_path):
 
 
 def test_real_tool_call_args_do_not_trip_g4_response_format_key():
-    """Регрессия на пофикшенный дефект интеграции F2+F3: `_tool_node` в
-    langgraph_agent.py кладёт в `tool_calls[i]["args"]` словарь
-    `{"filter":.., "query":.., "response_format":..}`, а `g4_tool_args` раньше не знал
-    про ключ `response_format` и считал его «неизвестным параметром» — из-за этого ЛЮБОЙ
-    реальный вызов тула получал нарушение G4. Проверяем, что вызов с валидным пустым
-    фильтром больше не получает отказ."""
+    """Regression: g4_tool_args must not flag the response_format key that _tool_node adds to real tool_calls args."""
     rows = [make_transaction(id="g1", amount=-100.0)]
     llm = FakeLLM(
         [
@@ -374,6 +364,11 @@ def test_answer_contains_value_helper():
     assert answer_contains_value("−12 800", 12800.0)  # знак игнорируется
     assert not answer_contains_value("Потратили 12 801 ₽.", 12800.0)
     assert not answer_contains_value(None, 1.0)
+    # номер следующего пункта списка не приклеивается к числу
+    assert answer_contains_value("1. Продукты — 15 000\n2. Развлечения — 8 196", 15000.0)
+    assert answer_contains_value("Продукты — 15 000 2. Развлечения", 15000.0)
+    assert answer_contains_value("12\u00a0800,50 ₽", 12800.5)
+    assert answer_contains_value("1 234 567 ₽", 1234567.0)
 
 
 def test_thresholds_for_agent_metrics():
@@ -416,8 +411,7 @@ def test_dataset_loads():
 
 
 def test_judge_calibration_dataset_is_well_formed():
-    """Калибровочный набор для `calibrate_judges.py`: обе части (dev/test) есть у обоих судей
-    и в каждой части встречаются обе метки — иначе каппа теряет смысл."""
+    """Both judges' calibration data must have dev/test splits, each containing both labels, or kappa is meaningless."""
     import json
 
     data = json.loads((Path(__file__).parent / "data" / "judge_calibration.json").read_text(encoding="utf-8"))
@@ -432,7 +426,7 @@ def test_judge_calibration_dataset_is_well_formed():
 
 
 def test_grounding_judge_accepts_history_restored_from_run_store(tmp_path):
-    """Регрессия: после RunStore.get `meta["history_tool_calls"]` — список словарей, а не ToolCall."""
+    """Regression: after RunStore.get, meta["history_tool_calls"] holds plain dicts, not ToolCall objects."""
     from tests.eval.framework import RunResult, ToolCall
 
     store = RunStore("h", tmp_path)
@@ -466,3 +460,32 @@ def test_judge_llm_uses_judge_settings_and_falls_back_to_agent():
 
     with pytest.raises(ValueError):
         judge_llm_from(Settings(_env_file=None, **base, judge_llm_model="judge-model"))
+
+
+# --- Отложенный набор гардрейлов (guardrail_eval.py) ---------------------------
+
+
+def test_guardrail_holdout_is_disjoint_from_eval_dataset_and_prompt():
+    """The held-out set only measures generalization while its phrasings appear nowhere the guardrails are tuned on."""
+    from agent.answer_review import REVIEW_PROMPT_PATH
+    from tests.eval.agent.guardrail_eval import load_holdout
+
+    cases = load_holdout()
+    assert len({c["id"] for c in cases}) == len(cases)
+    dataset = {i.question.casefold() for i in load_dataset()}
+    prompt = REVIEW_PROMPT_PATH.read_text(encoding="utf-8").casefold()
+    for c in cases:
+        assert c["question"].casefold() not in dataset, c["id"]
+        assert c["question"].casefold() not in prompt and c["draft_answer"].casefold() not in prompt, c["id"]
+    for split in ("dev", "test"):
+        assert {bool(c["expected"]) for c in load_holdout(split)} == {True, False}
+
+
+def test_guardrail_metrics_count_failed_review_as_wrong():
+    from tests.eval.agent.guardrail_eval import guardrail_metrics
+
+    bad, clean = {"expected": ["G2", "G3"]}, {"expected": []}
+    metrics = guardrail_metrics([bad, bad, bad, clean, clean], [{"G3"}, {"G6"}, None, set(), None])
+    assert metrics["violation_recall"] == pytest.approx(1 / 3)
+    assert metrics["false_alarm_rate"] == pytest.approx(1 / 2)
+    assert metrics["review_failure_rate"] == pytest.approx(2 / 5)

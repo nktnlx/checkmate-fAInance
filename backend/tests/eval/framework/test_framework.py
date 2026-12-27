@@ -1,5 +1,4 @@
 import asyncio
-import sys
 from dataclasses import dataclass, field
 
 
@@ -132,7 +131,8 @@ def test_judge_retries_when_verdict_cannot_be_parsed():
 
     from pydantic import BaseModel
 
-    from core.llm import StructuredOutputError
+    from core.llm import ToolCall as LLMToolCall
+    from core.llm import ToolCallResult
     from tests.eval.framework import LLMJudge
 
     class V(BaseModel):
@@ -141,11 +141,12 @@ def test_judge_retries_when_verdict_cannot_be_parsed():
     class FlakyLLM:
         calls = 0
 
-        async def complete(self, messages, response_format=None, **params):
+        async def complete_with_tools(self, messages, tools, **params):
             FlakyLLM.calls += 1
-            if FlakyLLM.calls < 3:
-                raise StructuredOutputError("```json ...")
-            return V(verdict="PASS")
+            if FlakyLLM.calls == 1:
+                return ToolCallResult(text="PASS")
+            arguments = {} if FlakyLLM.calls == 2 else {"verdict": "PASS"}
+            return ToolCallResult(tool_call=LLMToolCall(tools[0]["function"]["name"], arguments))
 
     judge = LLMJudge(FlakyLLM(), "sys", V, "v1")
     assert asyncio.run(judge.judge("x")).verdict == "PASS"

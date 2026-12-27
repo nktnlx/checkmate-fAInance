@@ -1,9 +1,4 @@
-"""Кодовые (детерминированные) грейдеры ответа.
-
-Читают у кейса необязательные поля `must_include` (список групп синонимов — из
-каждой группы в ответе должно встретиться хотя бы одно слово) и
-`must_not_include` (запрещённые слова). Ответ сравнивается после `normalize`.
-"""
+"""Deterministic code graders checking a case's optional `must_include`/`must_not_include` word groups."""
 
 from __future__ import annotations
 
@@ -14,7 +9,7 @@ from tests.eval.framework.grading import GradeResult, Grader, RunResult
 
 
 def normalize(text: str | None) -> str:
-    """Нижний регистр, «ё»→«е», неразрывные пробелы → обычные, «12 800» → «12800»."""
+    """Lowercase, normalize "e" variants and non-breaking spaces, and collapse grouped digits like "12 800"."""
     text = str(text or "").lower().replace("ё", "е").replace(" ", " ").replace(" ", " ")
     return re.sub(r"(?<=\d) (?=\d{3}\b)", "", text)
 

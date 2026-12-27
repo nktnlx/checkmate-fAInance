@@ -1,11 +1,4 @@
-"""Дисковое хранилище eval-фреймворка: кэш вердиктов судьи и сохранённые прогоны.
-
-Зачем: вызовы LLM медленные,
-платные и упираются в rate-limit провайдера. Прогон системы сохраняется один раз
-(`RunStore`), а вердикты судьи кэшируются по хэшу входа (`DiskCache`), поэтому
-правка грейдера или судьи не заставляет заново гонять агента, а повторный запуск
-без изменений не тратит ни одного вызова модели.
-"""
+"""Disk-backed caches so editing a grader or re-running unchanged cases never re-hits the LLM."""
 
 from __future__ import annotations
 
@@ -20,7 +13,7 @@ from tests.eval.framework.grading import RunResult, ToolCall
 
 
 class DiskCache:
-    """Кэш ответов модели на диске: ключ — хэш входа, значение — JSON."""
+    """On-disk model-response cache keyed by a hash of the input."""
 
     def __init__(self, path: str | Path | None):
         # path=None — кэш только в памяти (для юнит-тестов).
@@ -47,7 +40,7 @@ class DiskCache:
 
 
 class RunStore:
-    """Сохраняет результаты прогонов по кейсам в `<directory>/<name>.json`."""
+    """Saves per-case run results to `<directory>/<name>.json`."""
 
     def __init__(self, name: str, directory: str | Path | None):
         # directory=None — хранилище в памяти (для юнит-тестов).

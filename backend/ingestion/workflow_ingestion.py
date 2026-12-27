@@ -12,9 +12,9 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from openai import APIError
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from core.llm import LLM, StructuredOutputError
+from core.llm import LLM, StructuredOutputError, ToolCallArgumentsError
 from core.prompts import PromptReader
 from core.schemas import Category, Label, Status, Transaction
 from core.settings import Settings
@@ -32,11 +32,26 @@ NON_MERCHANT = re.compile(
 MASKED_REFERENCE = re.compile(r"(?:операция\s+по\s+(?:карте|счету|счёту)\b.*|\b(?:rrn|utr|auth|ref)\s*[:#]?\s*\w+|\*{2,}\d+)", re.I)
 SUBSCRIPTION = re.compile(r"подписк|subscription|netflix|spotify|яндекс плюс|yandex\*plus|\bokko\b|(?:fit24|фитнес).*(?:абонемент|клуб)", re.I)
 MODEL_BATCH_SIZE = 30
+MODEL_ATTEMPTS = 2
+# Включает ожидание rate limiter'а (до ~3 с); сам ответ на пачку занимает 5-10 с.
+MODEL_TIMEOUT_SECONDS = 30
 NON_MERCHANT_CATEGORIES = {Category.CASH, Category.TRANSFERS, *INCOME_CATEGORIES}
 
 
 class CategoryBatch(BaseModel):
     categories: dict[str, Category]
+
+
+# Категории приходят аргументами tool_call, а не через response_format: часть провайдеров
+# его игнорирует и отвечает JSON'ом произвольной формы.
+SUBMIT_CATEGORIES_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "submit_categories",
+        "description": "Сдать категории операций: ключ — ключ операции из входного JSON, значение — её категория.",
+        "parameters": CategoryBatch.model_json_schema(),
+    },
+}
 
 
 def merchant_name(description: str) -> str | None:
@@ -134,7 +149,7 @@ class _ImportState(TypedDict, total=False):
 
 
 class WorkflowIngestion(Ingestion):
-    """Разбор CSV/PDF → нормализованные операции с категорией и метками."""
+    """Parse a CSV/PDF statement into normalized transactions with category and labels."""
 
     def __init__(self, llm: LLM, prompt_reader: PromptReader, settings: Settings):
         self._llm = llm
@@ -172,6 +187,24 @@ class WorkflowIngestion(Ingestion):
                     unknown[hint, direction].append(index)
         return {"categories": categories, "unknown": dict(unknown)}
 
+    async def _ask_categories(self, payload: dict) -> CategoryBatch | None:
+        """Ask the model to categorize one batch, retrying once if its reply is malformed; None if it never succeeds."""
+        messages = [{"role": "system", "content": self._system_prompt},
+                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]
+        for _ in range(MODEL_ATTEMPTS):
+            try:
+                async with asyncio.timeout(MODEL_TIMEOUT_SECONDS):
+                    result = await self._llm.complete_with_tools(messages, tools=[SUBMIT_CATEGORIES_TOOL])
+                if result.tool_call is None:
+                    raise StructuredOutputError(result.text or "")
+                return CategoryBatch.model_validate(result.tool_call.arguments)
+            except (StructuredOutputError, ToolCallArgumentsError, ValidationError) as exc:
+                logger.warning("Модель вернула категории не по схеме: %s", type(exc).__name__)
+            except (APIError, TimeoutError) as exc:
+                logger.warning("Не удалось классифицировать операции выписки: %s", type(exc).__name__)
+                return None
+        return None
+
     async def _classify(self, state: _ImportState) -> _ImportState:
         categories = state["categories"].copy()
         unknown = state["unknown"]
@@ -180,23 +213,15 @@ class WorkflowIngestion(Ingestion):
             batch = dict(enumerate(hints[start:start + MODEL_BATCH_SIZE]))
             payload = {key: {"description": description, "direction": direction}
                        for key, (description, direction) in batch.items()}
-            try:
-                async with asyncio.timeout(12):
-                    result = await self._llm.complete(
-                        [{"role": "system", "content": self._system_prompt},
-                         {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
-                        response_format=CategoryBatch,
-                    )
-            except (APIError, StructuredOutputError, TimeoutError) as exc:
-                logger.warning("Не удалось классифицировать операции выписки: %s", type(exc).__name__)
+            answer = await self._ask_categories(payload)
+            if answer is None:
                 break
-            if isinstance(result, CategoryBatch):
-                for key, hint in batch.items():
-                    category = result.categories.get(str(key))
-                    if category is None or (category in INCOME_CATEGORIES and hint[1] != "credit"):
-                        continue
-                    for index in unknown[hint]:
-                        categories[index] = category
+            for key, hint in batch.items():
+                category = answer.categories.get(str(key))
+                if category is None or (category in INCOME_CATEGORIES and hint[1] != "credit"):
+                    continue
+                for index in unknown[hint]:
+                    categories[index] = category
         return {"categories": categories}
 
     @staticmethod

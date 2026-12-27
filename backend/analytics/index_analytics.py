@@ -6,15 +6,7 @@ from orchestrator.interfaces import DataStore
 
 
 class IndexAnalytics(DataStore, Tools):
-    """Одна реализация на два интерфейса: DataStore (orchestrator, только запись) и
-    Tools (agent, чтение/агрегация).
-
-    get_transactions/get_summary — тулы агента: каждый вызывает interrupt() и
-    передаёт args на фронт — выборку/агрегацию выполняет storage на клиенте над
-    IndexedDB и возвращает готовый результат, здесь он только приводится к общей
-    pydantic-схеме. Снаружи это обычные синхронные функции (interrupt() внутри —
-    исключение, см. docs/conventions.md «Как interrupt() устроен механически»).
-    """
+    """One implementation of two interfaces: DataStore (write) and Tools (read/aggregate); see docs/conventions.md on interrupt()."""
 
     def save(self, transactions: list[Transaction]) -> None:
         # Бэкенд не хранит выписку между запросами — записывать тут действительно

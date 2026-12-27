@@ -1,11 +1,4 @@
-"""Инфраструктура eval-пайплайнов (общая для агента и ingestion).
-
-Грейдеры (кодовые, траектории, LLM-судья), калибровка судьи по каппе Коэна, кэш вердиктов и прогонов, раннер
-с отчётом и пороги метрик для CI. Не знает про конкретный домен — конкретные
-кейсы, грейдеры и метрики живут рядом с пайплайном (`eval/agent`, `eval/ingestion`).
-
-Подключение из пайплайна: `from tests.eval.framework import ...`.
-"""
+"""Domain-agnostic eval infrastructure shared by eval/agent and eval/ingestion: graders, caching, runner, thresholds."""
 
 from tests.eval.framework.calibration import CalibrationResult, calibrate, cohen_kappa
 from tests.eval.framework.code_graders import MustIncludeFacts, MustNotInclude, normalize

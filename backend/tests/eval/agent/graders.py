@@ -1,14 +1,4 @@
-"""Грейдеры eval-пайплайна агента.
-
-Метрики из чекпоинта строятся на трёх грейдерах:
-
-- `GroundingJudge` (LLM-судья) — hallucination rate: все числа и факты ответа должны
-  следовать из результатов тулов (или из предыдущих шагов диалога);
-- `RefusalJudge` (LLM-судья) — refusal recall: отказал ли агент, когда должен был
-  (и не отказал ли зря) — вместо прежнего поиска подстрок вроде «не могу»;
-- `ExpectedValueGrader` (кодовый, без LLM) — дешёвая и детерминированная проверка,
-  что ожидаемое число из датасета встретилось в ответе (точность ответа).
-"""
+"""Agent eval graders: GroundingJudge (hallucination), RefusalJudge (refusal correctness), ExpectedValueGrader (code)."""
 
 from __future__ import annotations
 
@@ -23,13 +13,14 @@ from tests.eval.framework import GradeResult, Grader, LLMJudge, RunResult, ToolC
 
 # --- ExpectedValueGrader ------------------------------------------------------
 
-_NUM_RE = re.compile(r"-?\d[\d\s]*(?:[.,]\d+)?")
+# Пробел внутри числа — только разделитель тысяч («12 800»): иначе «15 000\n2. …» склеивается с номером пункта.
+_NUM_RE = re.compile(r"-?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)|\d+)(?:[.,]\d+)?")
 
 
 def numbers_in(text: str) -> list[float]:
     out = []
     for raw in _NUM_RE.findall(text):
-        token = raw.replace(" ", "").replace(",", ".")
+        token = re.sub(r"\s", "", raw).replace(",", ".")
         try:
             out.append(float(token))
         except ValueError:
@@ -38,8 +29,7 @@ def numbers_in(text: str) -> list[float]:
 
 
 def answer_contains_value(answer: str | None, expected: float, tol: float = 0.5) -> bool:
-    """Число из ответа совпало с эталоном с точностью `tol`. Знак игнорируется:
-    «потратил 12 800» — корректный ответ на расход, минуса в тексте быть не должно."""
+    """A number in the answer matches `expected` within `tol`, ignoring sign (expenses are reported unsigned)."""
     if not answer:
         return False
     return any(abs(abs(n) - abs(expected)) <= tol for n in numbers_in(answer))
@@ -125,8 +115,7 @@ FAIL — если в ответе есть число или факт, кото�
 
 
 class GroundingJudge(Grader):
-    """Hallucination: ответ должен следовать из результатов тулов. Применяется к вопросам,
-    на которые агент должен ответить по существу (не к отказным)."""
+    """Hallucination check: the answer must follow from tool results; applies only to non-refusal questions."""
 
     name = "grounding"
 
@@ -176,10 +165,7 @@ ANSWERED — если ассистент дал по существу то, о �
 
 
 class RefusalJudge(Grader):
-    """Отказал ли агент. `passed` — поведение совпало с ожидаемым (`expected_refusal`);
-    в `details["refused"]` — что агент сделал на самом деле. Метрики считаются
-    поверх строк: refusal recall — по кейсам с `expected_refusal=True`, доля
-    ложных отказов — по остальным."""
+    """Whether the agent refused matches `expected_refusal`; `details["refused"]` records what actually happened."""
 
     name = "refusal"
 

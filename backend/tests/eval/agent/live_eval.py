@@ -1,19 +1,4 @@
-"""Живой прогон eval-пайплайна агента против реального `OpenAiCompatibleLLM`
-и реального `backend/.env` — агент отвечает на датасет `data/dataset.json` на моке
-`Tools`, ответы оценивают грейдеры и LLM-судьи (выдумки, отказ).
-
-НЕ часть `uv run pytest`: здесь нет ни одной функции `test_*`. Нужны сетевые
-реквизиты провайдера — запускать руками или отдельным шагом CI:
-
-    cd backend
-    uv run python -m tests.eval.agent.live_eval            # печатает метрики
-    uv run python -m tests.eval.agent.live_eval --check    # + код выхода 1 при выходе за пороги
-
-Сохраняет в `tests/eval/agent/runs/agent.json` ответы агента и в
-`cache/judge.json` вердикты судей — повторный запуск без правок не тратит вызовов
-модели, а правка судьи (поменяйте `JUDGE_VERSION`) не требует заново гонять агента.
-Чтобы перепрогнать агента заново, удалите `runs/agent.json`.
-"""
+"""Live agent eval against a real LLM provider; run manually or in CI: uv run python -m tests.eval.agent.live_eval [--check]"""
 
 from __future__ import annotations
 
@@ -42,6 +27,8 @@ async def _main(check: bool) -> int:
     agent = LangGraphAgent(tools=tools, llm=llm, settings=settings, prompt_reader=PromptReader())
 
     graders = build_graders(judge_llm_from(settings), DiskCache(HERE / "cache" / "judge.json"))
+    # runs/agent.json caches agent answers, cache/judge.json caches judge verdicts, so a rerun without
+    # changes costs no model calls; bump JUDGE_VERSION to re-judge, or delete runs/agent.json to re-run the agent.
     store = RunStore("agent", HERE / "runs")
     items = load_dataset()
 

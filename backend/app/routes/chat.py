@@ -36,10 +36,7 @@ class StopRequest(BaseModel):
 
 
 async def _run_cancellable(thread_id: str | None, coro: Coroutine[Any, Any, ChatResult]) -> ChatResult:
-    """Для нового треда (thread_id=None, клиент ещё не видел его) просто ждёт
-    coro — отменять нечего, клиент не может прислать /chat/stop на id, которого
-    у него ещё нет. Для продолжения уже известного треда регистрирует задачу в
-    _running_tasks, чтобы /chat/stop мог её отменить."""
+    """Await a new thread's coro directly (nothing to cancel yet); register a known thread's task so /chat/stop can cancel it."""
     if thread_id is None:
         return await coro
     task = asyncio.ensure_future(coro)

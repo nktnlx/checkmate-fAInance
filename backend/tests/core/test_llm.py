@@ -33,12 +33,7 @@ class _StructuredRunnable:
 
 
 class _FakeChatModel:
-    """ChatOpenAI — pydantic-модель с validate_assignment-подобным поведением
-    (`extra` не allow), поэтому произвольные атрибуты (ainvoke/bind_tools/
-    with_structured_output) на реальном инстансе не подменить обычным
-    присваиванием — подменяем сам `OpenAiCompatibleLLM._model` целиком на
-    лёгкий тестовый дублёр с теми же тремя методами, которыми пользуется наш
-    код, а не настоящий ChatOpenAI."""
+    """A lightweight stand-in for ChatOpenAI, since its pydantic model won't let us patch attributes directly."""
 
     def __init__(self, *, ainvoke=None, bind_tools=None, with_structured_output=None):
         self.ainvoke = ainvoke
@@ -47,20 +42,14 @@ class _FakeChatModel:
 
 
 def _llm_with_mocked_ainvoke(ai_message: AIMessage) -> OpenAiCompatibleLLM:
-    """Мокаем на уровне ChatOpenAI.ainvoke (возвращает AIMessage) — это
-    публичная граница langchain_openai, которой пользуется наш код; внутренняя
-    механика HTTP-парсинга самого ChatOpenAI — забота его собственных тестов,
-    не наших."""
+    """Mock at ChatOpenAI.ainvoke, the public boundary our code uses; ChatOpenAI's own HTTP internals aren't our concern."""
     llm = OpenAiCompatibleLLM(_settings())
     llm._model = _FakeChatModel(ainvoke=AsyncMock(return_value=ai_message))
     return llm
 
 
 def _llm_with_mocked_structured_output(outcome: dict) -> tuple[OpenAiCompatibleLLM, AsyncMock]:
-    """with_structured_output(...) возвращает новый runnable при каждом
-    вызове — мокаем саму фабрику, чтобы она отдавала объект с управляемым
-    ainvoke, и ловим параметры вызова (схема/include_raw) через AsyncMock на
-    самой фабрике."""
+    """Mock the with_structured_output factory itself, since it returns a fresh runnable on every call."""
     llm = OpenAiCompatibleLLM(_settings())
     structured_ainvoke = AsyncMock(return_value=outcome)
     # with_structured_output сам по себе синхронный (возвращает runnable, не
@@ -72,9 +61,7 @@ def _llm_with_mocked_structured_output(outcome: dict) -> tuple[OpenAiCompatibleL
 
 
 def _llm_with_mocked_bind_tools(ai_message: AIMessage) -> tuple[OpenAiCompatibleLLM, AsyncMock]:
-    """bind_tools(...) тоже возвращает новый runnable при каждом вызове —
-    мокаем фабрику так же, как with_structured_output, и ловим tools/tool_choice,
-    с которыми её вызвали."""
+    """Mock the bind_tools factory the same way as with_structured_output, and capture its tools/tool_choice args."""
     bound_ainvoke = AsyncMock(return_value=ai_message)
     # bind_tools тоже синхронный, не корутина — та же причина, что и выше.
     bind_tools_mock = MagicMock(side_effect=lambda *a, **k: _StructuredRunnable(bound_ainvoke))
@@ -84,8 +71,7 @@ def _llm_with_mocked_bind_tools(ai_message: AIMessage) -> tuple[OpenAiCompatible
 
 
 def test_complete_without_tools_returns_plain_text():
-    """Путь complete() без response_format (например, обычный чат-ответ) не
-    должен меняться этой фичей — остаётся строкой из content."""
+    """complete() without response_format is unaffected by structured output; it still returns content as a string."""
     llm = _llm_with_mocked_ainvoke(AIMessage(content="обычный текстовый ответ", usage_metadata=_USAGE))
 
     result = asyncio.run(llm.complete([{"role": "user", "content": "привет"}]))
@@ -95,10 +81,7 @@ def test_complete_without_tools_returns_plain_text():
 
 
 def test_complete_with_response_format_uses_native_structured_output():
-    """complete(response_format=...) (используется ingestion для категоризации)
-    идёт через with_structured_output(..., include_raw=True) вместо ручного
-    regex-извлечения JSON — outcome в форме, которую реально отдаёт LangChain
-    при include_raw=True: {"raw", "parsed", "parsing_error"}."""
+    """complete(response_format=...) goes through with_structured_output(..., include_raw=True), not manual JSON parsing."""
     parsed = _Category(category="еда")
     raw = AIMessage(content='{"category": "еда"}', usage_metadata=_USAGE)
     llm, factory = _llm_with_mocked_structured_output({"raw": raw, "parsed": parsed, "parsing_error": None})
@@ -113,9 +96,7 @@ def test_complete_with_response_format_uses_native_structured_output():
 
 
 def test_complete_with_response_format_raises_when_parsing_fails():
-    """Провайдер не смог вернуть валидный JSON по схеме (parsed=None) —
-    StructuredOutputError.raw_content берётся из AIMessage.content сырого
-    ответа, который include_raw=True специально сохраняет для этого случая."""
+    """When parsed=None, StructuredOutputError.raw_content comes from the raw AIMessage.content include_raw=True kept."""
     raw = AIMessage(content="не могу ответить JSON-ом, уточните вопрос", usage_metadata=_USAGE)
     llm, _ = _llm_with_mocked_structured_output({"raw": raw, "parsed": None, "parsing_error": ValueError("x")})
 
@@ -128,8 +109,7 @@ def test_complete_with_response_format_raises_when_parsing_fails():
 
 
 def test_complete_with_tools_returns_structured_tool_call():
-    """Провайдер решил вызвать тул — ожидаем ToolCallResult.tool_call с именем и
-    уже распарсенными (не сырой JSON-строкой) аргументами, без text."""
+    """When the provider calls a tool, ToolCallResult.tool_call has the name and already-parsed arguments, no text."""
     ai_message = AIMessage(
         content="",
         tool_calls=[{"name": "get_summary", "args": {"filter": {}, "query": {"group_by": "category"}}, "id": "call_1", "type": "tool_call"}],
@@ -160,8 +140,7 @@ def test_complete_with_tools_returns_structured_tool_call():
 
 
 def test_complete_with_tools_returns_plain_text_when_tool_not_needed():
-    """Провайдер решил, что тул не нужен (эмпирически подтверждённое поведение
-    настоящего провайдера) — ожидаем ToolCallResult.text, без tool_call."""
+    """When the provider decides no tool is needed, ToolCallResult.text is set and tool_call is None."""
     ai_message = AIMessage(content="Здравствуйте! Чем могу помочь?", tool_calls=[], usage_metadata=_USAGE)
     llm, _, _ = _llm_with_mocked_bind_tools(ai_message)
 
@@ -172,9 +151,7 @@ def test_complete_with_tools_returns_plain_text_when_tool_not_needed():
 
 
 def test_complete_with_tools_raises_on_malformed_arguments():
-    """Невалидный JSON в arguments: LangChain сам не смог распарсить и кладёт
-    вызов в invalid_tool_calls (а не roняет исключением парсера) — наш код
-    должен превратить это в понятное, catchable ToolCallArgumentsError."""
+    """Invalid JSON in arguments lands in invalid_tool_calls; our code must turn that into a catchable ToolCallArgumentsError."""
     ai_message = AIMessage(
         content="",
         invalid_tool_calls=[
@@ -195,10 +172,9 @@ def test_complete_with_tools_raises_on_malformed_arguments():
 
 
 class _FlakyProvider:
-    """Локальный OpenAI-совместимый сервер: первые `failures` запросов отвечает 500,
-    дальше — нормальным ответом. Проверяет настоящий ChatOpenAI без моков."""
+    """A local OpenAI-compatible server returning 500 for the first `failures` requests, then a normal response."""
 
-    def __init__(self, failures: int):
+    def __init__(self, failures: int, content: str = "ok"):
         import json
         import threading
         from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -222,7 +198,7 @@ class _FlakyProvider:
                         "created": 0,
                         "model": "m",
                         "choices": [
-                            {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}
+                            {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": content}}
                         ],
                         "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
                     }
@@ -278,6 +254,22 @@ def test_llm_gives_up_after_max_retries():
         provider.close()
 
     assert provider.requests == 2  # первая попытка + один повтор
+
+
+def test_off_schema_reply_from_provider_raises_structured_output_error():
+    """Regression: with a real ChatOpenAI, fenced JSON fails inside ainvoke itself, before parsed=None is ever returned."""
+    from core.llm import StructuredOutputError
+
+    reply = '```json\n{"category": "еда"}\n```'
+    provider = _FlakyProvider(failures=0, content=reply)
+    try:
+        llm = OpenAiCompatibleLLM(_settings_for(provider.url, retries=0))
+        with pytest.raises(StructuredOutputError) as exc_info:
+            asyncio.run(llm.complete([{"role": "user", "content": "hi"}], response_format=_Category))
+    finally:
+        provider.close()
+
+    assert exc_info.value.raw_content == reply
 
 
 def test_llm_max_retries_defaults_to_five():

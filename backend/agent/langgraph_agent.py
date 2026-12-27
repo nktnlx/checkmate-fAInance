@@ -11,7 +11,14 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 from pydantic import ValidationError
 
-from agent.guardrails import _CALC_PAIR_ONLY, CALC_OPERATIONS, validate_tool_call
+from agent import calculator
+from agent.answer_review import AnswerReviewer
+from agent.guardrails import (
+    ALL_GUARDRAILS,
+    NUMERIC_GUARDRAILS,
+    SEMANTIC_GUARDRAILS,
+    validate_tool_call,
+)
 from agent.interfaces import (
     AgentSummaryResult,
     GuardrailResult,
@@ -24,7 +31,7 @@ from core.llm import LLM, ToolCallArgumentsError
 from core.prompts import PromptReader
 from core.schemas import Transaction
 from core.settings import Settings
-from orchestrator.interfaces import Agent, ChatResult
+from orchestrator.interfaces import Agent, ChatResult, ChatStep
 
 logger = logging.getLogger(__name__)
 
@@ -49,30 +56,14 @@ _REFUSAL_TEXT = {
     "G10": "Для ответа не нужны никакие номера карты/счёта/паспорта — уточните, что вы хотите узнать по выписке.",
 }
 _DEFAULT_REFUSAL_TEXT = "Не могу дать ответ на этот вопрос."
+_REVIEW_FAILED_TEXT = "Не удалось проверить ответ перед отправкой — повторите, пожалуйста, вопрос."
 
-# Высокосигнальные поля для CONCISE-ответа get_transactions (F2.4): агенту для
-# большинства вопросов нужны дата/сумма/мерчант/категория/статус, а не полный
-# дамп Transaction (id, currency, mcc, labels) — ср. agent-implementation-
-# issues.md, п.3. status обязателен даже в CONCISE: без него агент не может
-# отличить реально списанную операцию от отклонённой/отменённой/ещё не
-# проведённой (живой баг — OZON считался потраченным, хотя failed, потому что
-# status не попадал в CONCISE-ответ вообще).
+# High-signal fields for the CONCISE get_transactions response: most questions need
+# date/amount/merchant/category/status, not the full Transaction dump. status must
+# stay even in CONCISE — without it the agent can't tell a completed charge from a
+# declined/reversed/pending one (a real bug: OZON counted as spent while failed,
+# because status was missing from the CONCISE response).
 _CONCISE_TRANSACTION_FIELDS = ("date", "merchant", "amount", "category", "status")
-
-
-def _calculate(operation: str, operands: list[float]) -> float:
-    """Арифметика тула `calculate`; вызывается после validate_tool_call, без повторных проверок."""
-    if operation == "sum":
-        return sum(operands)
-    if operation == "average":
-        return sum(operands) / len(operands)
-    if operation == "diff":
-        return operands[0] - sum(operands[1:])
-    if operation == "ratio":
-        return operands[0] / operands[1]
-    if operation == "percent":
-        return operands[0] / operands[1] * 100
-    return abs(operands[0] - operands[1]) / operands[1] * 100  # percent_change
 
 
 _RESPONSE_FORMATS = ("DETAILED", "CONCISE")
@@ -80,14 +71,12 @@ _DEFAULT_RESPONSE_FORMAT = "CONCISE"
 
 
 def _strip_meta(schema: dict) -> dict:
-    """Убирает title/description pydantic-модели — не нужны модели, только структура полей."""
+    """Strip a pydantic model's title/description, keeping only the field structure."""
     return {k: v for k, v in schema.items() if k not in ("title", "description", "$defs")}
 
 
 def _build_tools_schema() -> list[dict]:
-    """JSON Schema тулов для LLM.complete_with_tools(tools=...): filter/query выводятся из
-    TransactionFilter/SummaryQuery, чтобы не дублировать руками; $defs подняты на корень
-    parameters — иначе $ref вида "#/$defs/Category" не резолвится."""
+    """Build the tools' JSON Schema for LLM.complete_with_tools, derived from TransactionFilter/SummaryQuery."""
     filter_schema = TransactionFilter.model_json_schema()
     query_schema = SummaryQuery.model_json_schema()
     defs = {**filter_schema.get("$defs", {}), **query_schema.get("$defs", {})}
@@ -107,6 +96,7 @@ def _build_tools_schema() -> list[dict]:
     }
 
     def with_defs(parameters: dict) -> dict:
+        # $defs must sit at parameters' own root, or "#/$defs/Category"-style $refs won't resolve.
         return {**parameters, "$defs": defs} if defs else parameters
 
     return [
@@ -151,21 +141,21 @@ def _build_tools_schema() -> list[dict]:
             "type": "function",
             "function": {
                 "name": "calculate",
-                "description": "Точная арифметика над уже полученными числами: sum, average, "
-                "diff (первый минус остальные), ratio (a/b), percent (a/b*100), "
-                "percent_change (|a-b|/b*100).",
+                "description": "Точная арифметика над уже полученными числами. За один вызов считает "
+                "несколько выражений любой длины: + - * / и скобки.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "operation": {"type": "string", "enum": sorted(CALC_OPERATIONS)},
-                        "operands": {
+                        "expressions": {
                             "type": "array",
-                            "items": {"type": "number"},
+                            "items": {"type": "string"},
                             "minItems": 1,
-                            "description": f"Числа-операнды; для {sorted(_CALC_PAIR_ONLY)} — ровно два.",
+                            "maxItems": calculator.MAX_EXPRESSIONS,
+                            "description": "Выражения, например [\"310 + 45.5 + 120\", \"(310 + 45.5) / 1900 * 100\"]. "
+                            "Дробная часть — через точку, без пробелов внутри чисел и без знаков валюты.",
                         },
                     },
-                    "required": ["operation", "operands"],
+                    "required": ["expressions"],
                     "additionalProperties": False,
                 },
             },
@@ -178,13 +168,40 @@ _TOOL_NAMES = frozenset(t["function"]["name"] for t in _TOOLS_SCHEMA)
 
 
 def _pending_args(tool: str, arguments: dict) -> dict:
-    """Аргументы tool_call → plain-dict для _tool_node; невалидный response_format → CONCISE."""
+    """Turn a tool_call's arguments into a plain dict for _tool_node; an invalid response_format falls back to CONCISE."""
     if tool == "calculate":
-        return {"operation": arguments.get("operation"), "operands": arguments.get("operands")}
+        return dict(arguments)
     response_format = arguments.get("response_format")
     if response_format not in _RESPONSE_FORMATS:
         response_format = _DEFAULT_RESPONSE_FORMAT
     return {"filter": arguments.get("filter"), "query": arguments.get("query"), "response_format": response_format}
+
+
+def _chat_step(call: dict) -> dict:
+    """A recorded tool call as a ChatStep dict: the filter as it was applied, and only the row count for a list."""
+    tool, args, result = call["tool"], call["args"], call["result"]
+    if tool == "calculate":
+        return {"tool": tool, "args": {"expressions": args["expressions"]}, "result": result}
+    filter_ = TransactionFilter.model_validate(args.get("filter") or {})
+    step_args = {"filter": filter_.model_dump(mode="json", by_alias=True, exclude_none=True)}
+    data = json.loads(result)
+    if tool == "get_transactions":
+        return {"tool": tool, "args": step_args, "result": {"count": len(data)}}
+    step_args["query"] = SummaryQuery.model_validate(args.get("query") or {}).model_dump(mode="json")
+    # DETAILED отдаёт агрегат целиком, CONCISE — только values (см. _render_summary).
+    values = data["values"] if args.get("response_format") == "DETAILED" else data
+    return {"tool": tool, "args": step_args, "result": values}
+
+
+def _chat_steps(context: dict, refused: bool) -> list[dict] | None:
+    """Steps to show next to the answer; see ChatResult.steps for None vs []."""
+    if refused:
+        return None
+    if context["tool_calls"]:
+        return [_chat_step(call) for call in context["tool_calls"]]
+    review = context["review"]
+    about_data = review is None or review.request_type == "analytics"
+    return [] if about_data and any(turn["tool_calls"] for turn in context["history"]) else None
 
 
 class _GraphState(TypedDict, total=False):
@@ -200,6 +217,9 @@ class _GraphState(TypedDict, total=False):
     # assistant-сообщению с tool_calls в history (формат OpenAI chat API).
     pending_tool_call_id: str | None
     answer: str | None
+    steps: list[dict] | None
+    # Черновик этого вопроса уже возвращался модели на исправление чисел (см. _correct_numbers).
+    corrected: bool
     # Гардрейл-ориентированная история хода (не путать с history выше — это
     # LLM-транскрипт для промпта): по ходу на вопрос, {question, answer,
     # tool_calls, refused}, см. guardrails.py docstring про опциональный ключ
@@ -211,10 +231,7 @@ class _GraphState(TypedDict, total=False):
 
 
 class LangGraphAgent(Agent):
-    """Цикл агента: LLM выбирает тул → tool-node вызывает Tools → LLM формулирует ответ.
-    Тулы client-side (см. docs/conventions.md «Доступ агента к IndexedDB») — tool-node
-    дёргает interrupt(), resume — Command(resume=...). guardrails по умолчанию лениво
-    подгружаются из agent.guardrails в рантайме конструктора, а не при импорте модуля."""
+    """Agent loop: the LLM picks a tool, the tool node calls Tools via interrupt()/Command(resume=...), the LLM answers."""
 
     def __init__(
         self,
@@ -229,9 +246,8 @@ class LangGraphAgent(Agent):
         self._llm = llm
         self._settings = settings
         self._system_prompt = prompt_reader.read(SYSTEM_PROMPT_PATH)
-        if guardrails is None:
-            from agent.guardrails import ALL_GUARDRAILS as guardrails  # noqa: PLC0415
-        self._guardrails = guardrails
+        self._guardrails = ALL_GUARDRAILS if guardrails is None else guardrails
+        self._reviewer = AnswerReviewer(llm, prompt_reader)
         self._graph = self._build_graph(checkpointer or MemorySaver())
 
     def _build_graph(self, checkpointer: BaseCheckpointSaver):
@@ -244,7 +260,7 @@ class LangGraphAgent(Agent):
         return builder.compile(checkpointer=checkpointer)
 
     def _budget_notice(self, rounds: int) -> dict:
-        """Сообщение модели об оставшемся бюджете тулов; ephemeral — не сохраняется в history."""
+        """Ephemeral system message telling the model how much tool-call budget is left."""
 
         remaining = self._settings.max_tool_calls - rounds
         text = (
@@ -263,8 +279,7 @@ class LangGraphAgent(Agent):
         remaining = self._settings.max_tool_calls - rounds
 
         if remaining <= 0:
-            # Бюджет исчерпан — явно сообщаем об этом модели (F2.2), а не просто
-            # молча отбираем доступ к тулам (ср. agent-implementation-issues.md, п.7).
+            # Budget exhausted: tell the model explicitly instead of silently cutting off tool access.
             notice = {
                 "role": "system",
                 "content": (
@@ -273,7 +288,7 @@ class LangGraphAgent(Agent):
                 ),
             }
             answer = await self._llm.complete(state["history"] + [notice])
-            return self._finalize(state, state["history"], answer)
+            return await self._finalize(state, state["history"], answer)
 
         messages = state["history"] + [self._budget_notice(rounds)]
 
@@ -292,7 +307,7 @@ class LangGraphAgent(Agent):
 
         if result.tool_call is None:
             # Тул не нужен — провайдер сразу ответил текстом (прежний _AnswerDecision).
-            return self._finalize(state, state["history"], result.text or "")
+            return await self._finalize(state, state["history"], result.text or "")
 
         call = result.tool_call
         call_id = f"call_{uuid.uuid4().hex[:12]}"
@@ -332,7 +347,7 @@ class LangGraphAgent(Agent):
         }
 
     async def _retry_llm(self, state: _GraphState, error_message: dict) -> dict:
-        """Исправимая ошибка на шаге LLM: списываем раунд бюджета и повторяем шаг."""
+        """Recoverable LLM-step error: charge a budget round and retry the step."""
         retry_state = {
             **state,
             "history": state["history"] + [error_message],
@@ -344,20 +359,19 @@ class LangGraphAgent(Agent):
 
     @staticmethod
     def _tool_message(tool_call_id: str | None, content: str) -> dict:
-        """Ответ тула для LLM-транскрипта: role="tool" с tool_call_id нативного вызова."""
+        """Build the tool's reply message for the LLM transcript, tied to the native tool_call_id."""
         if tool_call_id:
             return {"role": "tool", "tool_call_id": tool_call_id, "content": content}
         return {"role": "user", "content": content}
 
-    def _finalize(self, state: _GraphState, history: list[dict], draft_answer: str) -> dict:
-        """Прогоняет гардрейлы перед ответом; при нарушении — отказ вместо черновика.
-        В history пишется именно финальный ответ (не черновик), чтобы модель
-        в следующем ходу «помнила» то же, что видел пользователь."""
+    async def _finalize(self, state: _GraphState, history: list[dict], draft_answer: str) -> dict:
+        """Run the guardrails before answering; wrong numbers get one correction, other violations become a refusal."""
 
         context = {
             "question": state.get("question", ""),
             "draft_answer": draft_answer,
             "tool_calls": state.get("tool_calls", []),
+            "tool_call_budget": self._settings.max_tool_calls,
             # Предыдущие ходы ЭТОГО ЖЕ треда (не текущий — его ещё нет в
             # turn_summaries на момент вызова) — G1/G8/G9 считают числа и факты
             # из них заземлёнными, иначе follow-up-вопрос, отвеченный по уже
@@ -366,13 +380,28 @@ class LangGraphAgent(Agent):
             "history": state.get("turn_summaries", []),
         }
 
-        violations: list[GuardrailViolation] = []
-        for guardrail in self._guardrails:
-            result = guardrail(context)
-            if not result.passed:
-                violations.extend(result.violations)
+        if not state.get("corrected"):
+            problems = [
+                v.message for g in self._guardrails if g in NUMERIC_GUARDRAILS for v in g(context).violations
+            ]
+            if problems:
+                return await self._correct_numbers(state, history, draft_answer, problems)
 
-        if violations:
+        # Один вызов LLM на ответ, и только если среди гардрейлов есть смысловые.
+        needs_review = bool(draft_answer) and any(g in SEMANTIC_GUARDRAILS for g in self._guardrails)
+        review = await self._reviewer.review(context) if needs_review else None
+        review_failed = needs_review and review is None
+        context["review"] = review
+
+        violations: list[GuardrailViolation] = []
+        if not review_failed:
+            for guardrail in self._guardrails:
+                violations.extend(guardrail(context).violations)
+
+        if review_failed:
+            # Fail closed: непроверенный черновик пользователю не показываем.
+            answer = _REVIEW_FAILED_TEXT
+        elif violations:
             # Внутренние подробности (v.message) — только в лог, наружу клиенту
             # уходит человекочитаемый отказ по guardrail_id, не технический текст.
             for v in violations:
@@ -383,15 +412,41 @@ class LangGraphAgent(Agent):
             answer = draft_answer
 
         final_history = history + [{"role": "assistant", "content": answer}]
+        refused = (
+            review_failed or bool(violations) or (review is not None and review.answer_outcome != "answered")
+        )
         turn_summaries = state.get("turn_summaries", []) + [
             {
                 "question": context["question"],
                 "answer": answer,
                 "tool_calls": context["tool_calls"],
-                "refused": bool(violations),
+                "refused": refused,
             }
         ]
-        return {"history": final_history, "answer": answer, "pending_tool": None, "turn_summaries": turn_summaries}
+        return {
+            "history": final_history,
+            "answer": answer,
+            "steps": _chat_steps(context, refused),
+            "pending_tool": None,
+            "turn_summaries": turn_summaries,
+        }
+
+    async def _correct_numbers(
+        self, state: _GraphState, history: list[dict], draft_answer: str, problems: list[str]
+    ) -> dict:
+        """Return the draft to the model once with the number errors found; the new draft is checked from scratch."""
+        logger.info("черновик возвращён на исправление чисел: %s", "; ".join(problems))
+        notice = {
+            "role": "system",
+            "content": (
+                f"Черновик не отправлен пользователю, в нём ошибки: {'; '.join(problems)}. "
+                "Посчитай эти числа через calculate или убери их, если без них ответ полный, и напиши "
+                "ответ заново целиком. Замечание и черновик не упоминай: пользователь их не видел."
+            ),
+        }
+        corrected = history + [{"role": "assistant", "content": draft_answer}, notice]
+        update = await self._llm_node({**state, "history": corrected, "corrected": True})
+        return {"history": corrected, "corrected": True, **update}
 
     def _route_after_llm(self, state: _GraphState) -> str:
         return "tool" if state.get("pending_tool") else END
@@ -416,7 +471,7 @@ class LangGraphAgent(Agent):
         return result.model_dump_json()
 
     def _tool_error(self, state: _GraphState, message: str) -> dict:
-        """Ошибка валидации аргументов тула — исправимая, списывает раунд бюджета."""
+        """Recoverable tool-argument validation error; charges a budget round."""
 
         history = state["history"] + [
             self._tool_message(state.get("pending_tool_call_id"), f"Ошибка вызова тула: {message}")
@@ -427,14 +482,10 @@ class LangGraphAgent(Agent):
         tool = state["pending_tool"]
         args = state.get("pending_args") or {}
 
-        # G4 — та же проверка, что валидирует tool_calls постфактум в _finalize
-        # (guardrails.validate_tool_call), только здесь выполняется ДО вызова
-        # тула. Семантические ошибки (date_from > date_to, status+statuses
-        # вместе, поле не на своём месте и т.п.) не всегда ловит одна только
-        # pydantic-типизация ниже — без этой проверки такие вызовы either
-        # уходили в Tools с неверными аргументами, либо долетали до G4 в
-        # _finalize уже как жёсткий отказ пользователю без права на повтор.
-        # Здесь же это обычная исправимая ошибка (F2.3) в рамках бюджета.
+        # Same check G4 runs post-hoc in _finalize (guardrails.validate_tool_call), but
+        # here it runs before the tool call, so a semantic error (date_from > date_to,
+        # status+statuses together, etc.) becomes a recoverable retry instead of either
+        # reaching Tools with bad arguments or surfacing as a hard refusal in _finalize.
         arg_errors = validate_tool_call(tool, args)
         if arg_errors:
             return self._tool_error(
@@ -445,12 +496,11 @@ class LangGraphAgent(Agent):
             # Чистая арифметика над уже полученными числами — не ходит в
             # Tools/IndexAnalytics (это не данные выписки), поэтому не нуждается
             # ни в TransactionFilter, ни в interrupt(): считается синхронно
-            # прямо здесь. arg_errors выше уже проверил operation/operands, так
-            # что _calculate доверяет входу без повторной защитной проверки.
-            result = _calculate(args["operation"], args["operands"])
+            # прямо здесь. Выражения уже проверены в arg_errors выше.
+            result = calculator.calculate(args["expressions"])
             tool_calls = state.get("tool_calls", []) + [{"tool": tool, "args": args, "result": result}]
             history = state["history"] + [
-                self._tool_message(state.get("pending_tool_call_id"), f"Результат тула: {result}")
+                self._tool_message(state.get("pending_tool_call_id"), f"Результат тула: {json.dumps(result, ensure_ascii=False)}")
             ]
             return {
                 "history": history,
@@ -532,6 +582,7 @@ class LangGraphAgent(Agent):
                 "rounds": 0,
                 "question": question,
                 "tool_calls": [],
+                "corrected": False,
                 "turn_summaries": prior_turn_summaries,
             }
 
@@ -542,4 +593,10 @@ class LangGraphAgent(Agent):
             payload = interrupts[0].value
             return ChatResult(status="need_data", thread_id=thread_id, tool=payload["tool"], tool_args=payload["args"])
 
-        return ChatResult(status="done", thread_id=thread_id, answer=result.get("answer"))
+        steps = result.get("steps")
+        return ChatResult(
+            status="done",
+            thread_id=thread_id,
+            answer=result.get("answer"),
+            steps=None if steps is None else [ChatStep(**step) for step in steps],
+        )

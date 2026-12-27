@@ -1,4 +1,4 @@
-"""Сверка операций с эталоном в порядке строк исходной выписки."""
+"""Compare parsed transactions against the expected rows, in the original statement's row order."""
 from collections import Counter
 from decimal import Decimal
 from itertools import zip_longest

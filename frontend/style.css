@@ -1001,6 +1001,31 @@ td:nth-child(2) {
   color: #3e4740;
 }
 
+.msg.answer .answer-steps,
+.msg.answer .answer-steps-note {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid #dcdfd4;
+  color: #626a63;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.answer-steps summary {
+  width: fit-content;
+  color: var(--green);
+  cursor: pointer;
+}
+
+.msg.answer .answer-steps ol {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.answer-steps strong {
+  font-weight: 600;
+}
+
 .msg.answer > *:first-child {
   margin-top: 0;
 }

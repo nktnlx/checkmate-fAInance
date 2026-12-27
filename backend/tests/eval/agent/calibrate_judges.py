@@ -1,16 +1,4 @@
-"""Калибровка судей eval агента по разметке (`data/judge_calibration.json`) — каппа Коэна.
-
-НЕ часть `uv run pytest` (ходит в реальный LLM из `backend/.env`):
-
-    cd backend
-    uv run python -m tests.eval.agent.calibrate_judges
-
-Для каждого судьи (выдумки, отказ) и каждой части набора (dev — на ней правят промпт,
-test — проверка, что промпт не подогнан) печатает κ, accuracy и расхождения с меткой.
-Вердикты кэшируются в `cache/judge.json` тем же ключом, что и в `live_eval.py`.
-Если κ на dev заметно выше, чем на test, промпт подогнан под примеры. Если судья
-расходится с разметкой — правьте промпт в `graders.py` и меняйте `JUDGE_VERSION` в `runner.py`.
-"""
+"""Calibrate judges against human labels with Cohen's kappa; run manually: uv run python -m tests.eval.agent.calibrate_judges"""
 
 from __future__ import annotations
 
@@ -38,8 +26,7 @@ def load_calibration(path: Path = CALIBRATION_PATH) -> dict:
 
 
 def make_predictors(graders) -> dict:
-    """Предикторы 1/0 для `framework.calibrate`: идут через настоящие грейдеры агента,
-    то есть калибруется тот же код и тот же промпт, что работают в eval."""
+    """Build 1/0 predictors for `calibrate` that run through the real agent graders, not a reimplementation."""
     grounding = next(g for g in graders if g.name == "grounding")
     refusal = next(g for g in graders if g.name == "refusal")
 

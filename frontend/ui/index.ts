@@ -1,5 +1,5 @@
 import type { ChatSessionStore } from "../storage/chat-session-store";
-import type { Gateway, Label, SummaryResult, Transaction } from "./gateway";
+import type { ChatStep, Gateway, Label, SummaryResult, Transaction } from "./gateway";
 import {
   categoryText,
   escapeHtml,
@@ -9,6 +9,7 @@ import {
   STATUS_TEXT,
 } from "./format";
 import { renderMarkdown } from "./markdown";
+import { renderSteps } from "./steps";
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -16,8 +17,11 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   return el as T;
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : "Неизвестная ошибка";
+// Пользователю — короткое сообщение без внутренних деталей (пути API, коды ответа),
+// сама ошибка — в консоль браузера, чтобы её можно было разобрать.
+function reportError(message: string, error: unknown): string {
+  console.error(message, error);
+  return message;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -159,7 +163,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       const transactions = await gateway.importStatement(file);
       await showDashboard(transactions, true);
     } catch (error) {
-      setUploadStatus(`Не удалось обработать выписку: ${errorText(error)}`, true);
+      setUploadStatus(reportError("Не удалось обработать выписку", error), true);
     } finally {
       isImporting = false;
       fileInput.disabled = false;
@@ -177,7 +181,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     chatLog.replaceChildren();
     const messages = isNewImport ? [] : chatSession.loadMessages();
     for (const message of messages) {
-      renderChatMessage(message.kind, message.text);
+      renderChatMessage(message.kind, message.text, message.steps);
     }
     chatExamples.hidden = messages.length > 0;
 
@@ -200,7 +204,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       renderBars("category-bars", summary.byCategory, categoryText, "descending");
       renderBars("month-bars", summary.byMonth, formatMonth, "ascending");
     } catch (error) {
-      status.textContent = `Не удалось загрузить сводку: ${errorText(error)}`;
+      status.textContent = reportError("Не удалось загрузить сводку", error);
       status.classList.add("is-error");
     }
     syncChatPanelHeight();
@@ -227,7 +231,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
   }
 
   // Чат — sticky-колонка рядом с .dashboard-main, но должен быть вровень с
-  // верхним рядом (Расходы/Динамика): на desktop сдвигаем .chat-panel вниз
+  // верхним рядом (Категории/Динамика): на desktop сдвигаем .chat-panel вниз
   // отступом до уровня .chart-grid (шапка с суммами и кнопкой теперь стоит над
   // сеткой, так что обычно отступ нулевой, но считаем его честно) и подгоняем
   // высоту так, чтобы отступ от нижнего края вьюпорта (на момент открытия,
@@ -662,7 +666,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     if (!insideTrigger && !insidePopover) closeAllFilterPopovers();
   });
 
-  function renderChatMessage(kind: "user" | "answer", text: string): void {
+  function renderChatMessage(kind: "user" | "answer", text: string, steps?: ChatStep[] | null): void {
     const message = document.createElement("div");
     message.className = `msg ${kind}`;
     const content = document.createElement("div");
@@ -674,6 +678,8 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       content.textContent = text;
     }
     message.append(content);
+    const stepsBlock = renderSteps(steps);
+    if (stepsBlock) message.append(stepsBlock);
     chatLog.append(message);
     chatLog.scrollTop = chatLog.scrollHeight;
   }
@@ -703,10 +709,10 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
 
     try {
       const answer = await gateway.askChat(question);
-      if (!answer.trim()) throw new Error("Агент вернул пустой ответ.");
+      if (!answer.text.trim()) throw new Error("Агент вернул пустой ответ.");
       pending.remove();
-      renderChatMessage("answer", answer);
-      chatSession.appendMessage({ kind: "answer", text: answer });
+      renderChatMessage("answer", answer.text, answer.steps);
+      chatSession.appendMessage({ kind: "answer", ...answer });
       chatStatus.textContent = "";
     } catch (error) {
       pending.remove();
@@ -716,7 +722,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
         chatStatus.textContent = "";
         return;
       }
-      chatStatus.textContent = `Не удалось получить ответ: ${errorText(error)}`;
+      chatStatus.textContent = reportError("Не удалось получить ответ", error);
       chatStatus.classList.add("is-error");
       chatInput.value = question;
     } finally {
@@ -751,7 +757,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       showUpload();
     }
   } catch (error) {
-    showUpload(`Не удалось восстановить выписку: ${errorText(error)}`);
+    showUpload(reportError("Не удалось восстановить выписку", error));
     byId<HTMLElement>("upload-status").classList.add("is-error");
   }
 }

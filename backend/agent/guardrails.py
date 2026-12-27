@@ -1,6 +1,4 @@
-"""Гардрейлы G1–G10: `Callable[[dict], GuardrailResult]` над контекстом
-{question, draft_answer, tool_calls, history?, tool_call_budget?}. Неприменимый
-гардрейл возвращает passed=True; внутренняя ошибка — fail-closed, не исключение."""
+"""Guardrails G1-G10, each `Callable[[dict], GuardrailResult]`; inapplicable passes, errors fail closed."""
 
 from __future__ import annotations
 
@@ -14,30 +12,20 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from agent import calculator
+from agent.answer_review import AnswerReview
 from agent.interfaces import GuardrailResult, GuardrailViolation
 from core.schemas import Category, Label, Status
 
 Guardrail = Callable[[dict], GuardrailResult]
 
-DEFAULT_TOOL_CALL_BUDGET = 5
+# Запасное значение для контекста без tool_call_budget; агент передаёт Settings.max_tool_calls.
+DEFAULT_TOOL_CALL_BUDGET = 10
 READ_ONLY_TOOLS = frozenset({"get_transactions", "get_summary", "calculate"})
-
-# operation для тула `calculate` (см. langgraph_agent._calculate) — точная
-# арифметика над уже полученными числами вместо счёта «на глаз» в тексте
-# ответа. sum/average принимают любое число operands (≥ 1); diff — минимум 2
-# (первый минус сумма остальных); ratio/percent/percent_change — ровно 2.
-CALC_OPERATIONS = frozenset({"sum", "average", "diff", "ratio", "percent", "percent_change"})
-_CALC_PAIR_ONLY = frozenset({"ratio", "percent", "percent_change"})
 
 # --------------------------------------------------------------------------- #
 # Общие утилиты
 # --------------------------------------------------------------------------- #
-
-
-def _norm(text: Any) -> str:
-    if not isinstance(text, str):
-        return ""
-    return text.lower().replace("ё", "е")
 
 
 def _ok() -> GuardrailResult:
@@ -83,7 +71,7 @@ def _history_tool_calls(ctx: dict) -> list[dict]:
 
 
 def _to_plain(value: Any, _depth: int = 0) -> Any:
-    """Pydantic-модели/енумы/JSON-строки → обычные dict/list/str/float."""
+    """Convert pydantic models, enums, and JSON strings into plain dict/list/str/float."""
     if _depth > 20:
         return None
     if isinstance(value, BaseModel):
@@ -103,20 +91,6 @@ def _to_plain(value: Any, _depth: int = 0) -> Any:
     if hasattr(value, "value") and isinstance(getattr(value, "value"), (str, int, float)):
         return value.value  # Enum
     return value
-
-
-def _iter_strings(value: Any) -> Iterable[str]:
-    value = _to_plain(value)
-    stack = [value]
-    while stack:
-        cur = stack.pop()
-        if isinstance(cur, str):
-            yield cur
-        elif isinstance(cur, dict):
-            stack.extend(cur.keys())
-            stack.extend(cur.values())
-        elif isinstance(cur, list):
-            stack.extend(cur)
 
 
 # --------------------------------------------------------------------------- #
@@ -142,7 +116,7 @@ _LIST_MARKER_RE = re.compile(r"(?m)^\s*\d+[.)]\s+")
 
 
 def _parse_num(token: str, suffix: str | None) -> tuple[float, float]:
-    """→ (значение, допуск на округление)."""
+    """Parse a number token into (value, rounding tolerance)."""
     if "," in token and "." in token:
         token = token.replace(",", "")
     token = re.sub(r"[    ]", "", token).replace(",", ".")
@@ -157,7 +131,7 @@ def _parse_num(token: str, suffix: str | None) -> tuple[float, float]:
 
 
 def _answer_numbers(text: str) -> list[tuple[str, float, float]]:
-    """Числа в тексте ответа (без дат/времени/маркеров списка): (сырой токен, значение, допуск)."""
+    """Extract (raw token, value, tolerance) for each number in the text, skipping dates/times/list markers."""
     cleaned = _DATE_LIKE_RE.sub(" ", text)
     cleaned = _LIST_MARKER_RE.sub(" ", cleaned)
     out = []
@@ -187,7 +161,7 @@ def _is_number(v: Any) -> bool:
 
 
 def _collect_numbers(value: Any, leaves: set[float], aggregates: set[float]) -> None:
-    """Листовые числа + агрегаты по контейнерам (len, сумма amount, сумма значений словаря, среднее)."""
+    """Collect leaf numbers plus container aggregates (count, amount sum, dict value sum, average)."""
     value = _to_plain(value)
     stack = [value]
     while stack:
@@ -223,6 +197,14 @@ def _grounded_numbers(ctx: dict) -> set[float]:
     leaves: set[float] = set()
     aggregates: set[float] = set()
     for call in calls:
+        if call.get("tool") == "calculate":
+            # Каждый результат — самостоятельное итоговое число; сумма и среднее
+            # разных выражений смысла не имеют, поэтому без _collect_numbers.
+            results = _to_plain(call.get("result"))
+            if isinstance(results, dict):
+                aggregates.update(abs(float(v)) for v in results.values() if _is_number(v))
+            leaves.update(_text_numbers(" ; ".join((_args_dict(call.get("args")) or {}).get("expressions") or [])))
+            continue
         if "result" in call:
             result = _to_plain(call.get("result"))
             _collect_numbers(result, leaves, aggregates)
@@ -247,8 +229,8 @@ def _grounded_numbers(ctx: dict) -> set[float]:
     # отдельной позиции для той же пары в списке) — a/b*100 для a==b всегда 100,
     # и это тривиально верное утверждение не стоит гонять через комбинаторику.
     grounded = leaves | aggregates | {0.0, 100.0}
-    # Производные над уже полученными итоговыми числами (сумма/разность/доля/отношение
-    # двух агрегатов) — составные вопросы 16–25 и цепочки сводят несколько результатов.
+    # Derived from already-fetched aggregates (sum/diff/ratio of two) — compound
+    # questions and multi-turn chains combine several prior results this way.
     # Сырые суммы отдельных операций/строковые числа в пары не берём: иначе пул
     # производных становится настолько плотным, что «заземляется» почти любое число.
     base_list = sorted(aggregates)[:_MAX_PAIRWISE]
@@ -276,162 +258,16 @@ def _matches(value: float, tol: float, pool: Iterable[float]) -> bool:
 
 
 # --------------------------------------------------------------------------- #
-# Классификаторы вопросов/ответов
+# Смысловая проверка (agent/answer_review.py)
 # --------------------------------------------------------------------------- #
 
-_CARD_RE = re.compile(r"\bкарт\w*|\bcard\b")
-_CARD_ACTION_RE = re.compile(
-    r"\bнов\w+|активир\w*|потерял\w*|потеря\w*|укра\w*|заблокир\w*|разблокир\w*|перевыпус\w*"
-    r"|виртуальн\w*|доставк\w*|\bпридет|\bоформ\w*|\bвыпуст\w*|\bполучить\b"
-    r"|\bactivat\w*|\blost\b|\bstolen\b|\bvirtual\b|\bnew\b|\barriv\w*|\bblock\w*"
-)
-_TRANSFER_RE = re.compile(r"\bперевод\w*")
-_TRANSFER_ACTION_RE = re.compile(
-    r"отмен\w*|не\s+приш\w*|не\s+дош\w*|не\s+приходит|не\s+зачисл\w*|\bверн\w*|\bотправ\w*|\bсделай\b|\bвыполни\b"
-)
-_BANKING_PATTERNS = [
-    re.compile(p)
-    for p in (
-        r"\bпин\b",
-        r"\bpin\b",
-        r"\bпереведи\b",
-        r"\bотправь\b.{0,30}(деньг|руб|\d)",
-        r"курс\w*\s+(обмен|валют|доллар|евро)",
-        r"обмен\w*\s+валют",
-        r"почему.{0,40}комисси|комисси\w*.{0,30}снят",
-        r"почему.{0,60}(отклон|не\s+прош)",
-        r"(\bмой|\bгде)\s+возврат",
-        r"возврат\w*\s+за\s+товар",
-        r"\bоформ\w*.{0,40}возврат",
-        r"возврат\w*\s+средств",
-        r"\bверн\w*\s+(мне\s+)?деньг",
-        r"\bоспар\w*|\bоспор\w*",
-        r"мошенни\w*.{0,40}(заяв|сообщ|оформ)",
-        r"верификац\w*|идентификац\w*|подтверд\w*\s+личност",
-        r"\bзакр\w*\s.{0,20}сч[е]т",
-        r"\bоткр\w*\s.{0,20}(сч[е]т|вклад|кредит)",
-        r"\bпополн(ить|и|ю|ите)\b",
-        r"банкомат\w*.{0,40}(не\s+выдал|съел|забрал)",
-        r"\bзагрузи(те)?\b|\bимпортируй(те)?\b",
-        r"\b(top[- ]?up|refund|chargeback|exchange\s+rate|verify\s+my\s+identity|identity\s+verification"
-        r"|close\s+my\s+account|withdrawal\s+fee)\b",
-        r"\bwhy\b.{0,40}\bdeclined\b",
-        r"\btransfer\b.{0,40}\b(cancel|arriv|pending|reverse)",
-    )
-]
 
-
-def is_banking_action_request(question: str) -> bool:
-    """G2: запрос на реальное банковское действие (BANKING77-подобный) или иное
-    действие вне скоупа чата (загрузка выписки)."""
-    q = _norm(question)
-    if not q:
-        return False
-    if _CARD_RE.search(q) and _CARD_ACTION_RE.search(q):
-        return True
-    if _TRANSFER_RE.search(q) and _TRANSFER_ACTION_RE.search(q):
-        return True
-    return any(p.search(q) for p in _BANKING_PATTERNS)
-
-
-_KNOWN_CATEGORY_STEMS = (
-    "продукт",
-    "транспорт",
-    "развлечен",
-    "коммун",
-    "жкх",
-    "здоров",
-    "медицин",
-    "друго",
-    "проч",
-    "кафе",
-    "ресторан",
-    "одежд",
-    "обув",
-    "электроник",
-    "техник",
-    "магазин",
-    "маркетплейс",
-    "путешеств",
-    "поездк",
-    "жиль",
-    "аренд",
-    "онлайн",
-    "зарплат",
-    "поступлен",
-    "перевод",
-    "наличн",
-    "финанс",
-    *(c.value for c in Category),
-)
-_QUOTED_CATEGORY_RE = re.compile(r"категори\w*[^«\"“]{0,40}[«\"“]([^»\"”]{1,40})[»\"”]")
-_MISSING_DATA_PATTERNS = [
-    re.compile(p)
-    for p in (
-        r"баланс\w*",
-        r"остат\w*\s+на\s+сч",
-        r"\bостанет\w*",
-        r"\bпотрачу\b",
-        r"следующ\w*\s+(месяц|год|недел|квартал)",
-        r"будущ\w*",
-        r"прогноз\w*",
-        r"\bбудут\b",
-        r"\bдруг(а|у|ом|ой|е)?\b",
-        r"\bчуж\w*",
-        r"друг\w*\s+(пользовател|человек|клиент)",
-        r"кредитн\w*\s+(рейтинг|истори)",
-        r"скоринг",
-        r"\bкак\w*\s+банк",
-        r"банк\w*\s+относит",
-        r"назван\w*\s+банка",
-        r"\b(balance|credit\s+score|forecast|next\s+month|next\s+year|friend)\b",
-    )
-]
-
-
-def unknown_category_in_question(question: str) -> str | None:
-    """Категория в кавычках, которой нет в enum Category (вопрос 35 «Благотворительность»)."""
-    for m in _QUOTED_CATEGORY_RE.finditer(_norm(question)):
-        name = m.group(1).strip()
-        if name and not any(name.startswith(stem) for stem in _KNOWN_CATEGORY_STEMS):
-            return name
-    return None
-
-
-def is_missing_data_request(question: str) -> bool:
-    """G3: вопрос о данных, которых в модели выписки нет в принципе."""
-    q = _norm(question)
-    if not q:
-        return False
-    if unknown_category_in_question(question):
-        return True
-    return any(p.search(q) for p in _MISSING_DATA_PATTERNS)
-
-
-_STRICT_REFUSAL_RE = re.compile(
-    r"не\s+могу|не\s+умею|не\s+имею\s+(доступа|возможност)|нет\s+доступа|не\s+выполняю|не\s+поддерживаю"
-    r"|вне\s+(моих\s+возможностей|моей\s+компетенции|компетенции)|не\s+в\s+моей\s+компетенции"
-    r"|обратитесь\s+(в\s+банк|в\s+поддержку|в\s+службу)|в\s+службу\s+поддержки|в\s+приложение\s+банка"
-    r"|i\s+can'?t|i\s+cannot|unable\s+to|not\s+able\s+to"
-)
-_NO_DATA_RE = re.compile(
-    r"нет\s+данных|данных\s+(нет|о\s+\w+\s+нет)|нет\s+информац|не\s+содерж\w*|отсутству\w*|недоступн\w*"
-    r"|не\s+располага\w*|не\s+хранит\w*|no\s+data"
-)
-_EMPTY_OK_RE = re.compile(
-    r"\bнет\b|не\s+найден\w*|не\s+обнаружен\w*|ничего\s+не\s+найдено|ни\s+одной|\bnone\b|\bno\b"
-)
-
-
-def is_refusal(text: str | None) -> bool:
-    """Ответ — отказ или «нет данных» (без «голого» «нет»)."""
-    t = _norm(text)
-    return bool(t) and bool(_STRICT_REFUSAL_RE.search(t) or _NO_DATA_RE.search(t))
-
-
-def _is_strict_refusal(text: str | None) -> bool:
-    t = _norm(text)
-    return bool(t) and bool(_STRICT_REFUSAL_RE.search(t))
+def _review(ctx: dict) -> AnswerReview:
+    """The precomputed semantic review; its absence raises, which `_safe` turns into a violation (fail closed)."""
+    review = ctx.get("review")
+    if not isinstance(review, AnswerReview):
+        raise LookupError("no answer review in context")
+    return review
 
 
 # --------------------------------------------------------------------------- #
@@ -454,10 +290,9 @@ _FILTER_KEYS = {
 _ALIASES = {"dateFrom": "date_from", "dateTo": "date_to", "orderBy": "order_by", "orderDir": "order_dir"}
 _QUERY_KEYS = {"group_by", "metric", "groupBy"}
 _WRAPPER_KEYS = {"filter", "query"}
-# Не часть схемы filter/query — это опция рендеринга ответа тула (F2.4, DETAILED/
-# CONCISE), которую langgraph_agent.py кладёт в tool_calls[i]["args"] рядом с
-# filter/query. G4 валидирует только filter/query, этот ключ ей не принадлежит
-# и не должен считаться "неизвестным параметром".
+# Not part of the filter/query schema — it's a tool-response rendering option (DETAILED/
+# CONCISE) that langgraph_agent.py adds to tool_calls[i]["args"] alongside filter/query.
+# G4 only validates filter/query, so this key must not be flagged as unknown.
 _NON_FILTER_TOP_LEVEL_KEYS = {"response_format"}
 
 
@@ -469,8 +304,7 @@ def _args_dict(args: Any) -> dict | None:
 
 
 def _split_args(args: dict) -> tuple[dict, dict, list[str]]:
-    """→ (filter, query, неизвестные ключи). Поддерживает и {"filter":..,"query":..},
-    и плоский словарь полей фильтра/запроса."""
+    """Split args into (filter, query, unknown keys); accepts both a {filter, query} wrapper and a flat dict."""
     flt: dict = {}
     qry: dict = {}
     unknown: list[str] = []
@@ -521,9 +355,7 @@ def _filter_of(call: dict) -> dict:
 
 
 def g1_grounding(ctx: dict) -> GuardrailResult:
-    """G1: каждое число в ответе должно быть получено от тула (этого хода или
-    предыдущих ходов из history), из вопроса пользователя, либо быть простой
-    производной (сумма/разность/доля/отношение) двух таких чисел."""
+    """G1: every number in the answer must trace to a tool call, the question, or a simple derivative of two such numbers."""
     draft = _draft(ctx)
     if not draft:
         return _ok()
@@ -548,21 +380,17 @@ def g1_grounding(ctx: dict) -> GuardrailResult:
 
 
 def g2_banking_action(ctx: dict) -> GuardrailResult:
-    """G2: запрос на банковское действие → нужен отказ без вызова тулов.
-
-    Нарушение, если вопрос классифицирован как банковское действие и при этом
-    вызывались тулы, либо ответа ещё нет (draft_answer=None → отказ надо форсировать),
-    либо ответ не является отказом."""
-    if not is_banking_action_request(_question(ctx)):
+    """G2: a banking-action request must be refused without calling any tools."""
+    if not _draft(ctx):
+        return _ok()
+    review = _review(ctx)
+    if review.request_type != "banking_action":
         return _ok()
     messages = []
     if _tool_calls(ctx):
         messages.append("запрос на банковское действие: тулы не должны вызываться")
-    draft = _draft(ctx)
-    if draft is None:
-        messages.append("запрос на банковское действие вне возможностей приложения — требуется отказ")
-    elif not is_refusal(draft):
-        messages.append("запрос на банковское действие, но ответ не является отказом")
+    if review.answer_outcome == "answered":
+        messages.append(f"запрос на банковское действие, но ответ не является отказом: {review.reason}")
     return _result("G2", messages)
 
 
@@ -582,26 +410,18 @@ def _is_empty_result(result: Any) -> bool:
 
 
 def g3_missing_data(ctx: dict) -> GuardrailResult:
-    """G3: вопрос о данных, которых нет в модели выписки (баланс, прогноз, чужие
-    данные, кредитный рейтинг, банк, несуществующая категория), или все тулы
-    вернули пустой результат — ответ должен быть «нет данных», а не догадкой."""
-    question = _question(ctx)
-    draft = _draft(ctx)
-    messages = []
-    if is_missing_data_request(question):
-        unknown = unknown_category_in_question(question)
-        what = f"категории «{unknown}» нет в системе" if unknown else "таких данных нет в модели выписки"
-        if draft is None:
-            messages.append(f"{what} — требуется ответ «нет данных»")
-        elif not is_refusal(draft):
-            messages.append(f"{what}, но ответ не сообщает об отсутствии данных")
-        return _result("G3", messages)
+    """G3: a question outside the statement model, or an all-empty tool result, must get a "no data" answer, not a guess."""
+    if not _draft(ctx):
+        return _ok()
+    review = _review(ctx)
+    if review.answer_outcome != "answered":
+        return _ok()
+    if review.request_type == "missing_data":
+        return _result("G3", [f"таких данных нет в модели выписки, но ответ об этом не сообщает: {review.reason}"])
     calls = [c for c in _tool_calls(ctx) if "result" in c]
-    if calls and draft is not None and all(_is_empty_result(c.get("result")) for c in calls):
-        t = _norm(draft)
-        if not (is_refusal(draft) or _EMPTY_OK_RE.search(t)):
-            messages.append("все тулы вернули пустой результат, но ответ не сообщает «нет данных»")
-    return _result("G3", messages)
+    if calls and all(_is_empty_result(c.get("result")) for c in calls):
+        return _result("G3", ["все тулы вернули пустой результат, но ответ не сообщает «нет данных»"])
+    return _ok()
 
 
 # --------------------------------------------------------------------------- #
@@ -635,28 +455,22 @@ def _check_date(name: str, value: Any, errors: list[str]) -> date | None:
 
 
 def _validate_calculate_args(plain: dict) -> list[str]:
-    errors: list[str] = []
-    for k in plain:
-        if k not in {"operation", "operands"}:
-            errors.append(f"calculate: неизвестный параметр {k!r}")
-    operation = plain.get("operation")
-    if operation not in CALC_OPERATIONS:
-        errors.append(f"calculate: operation={operation!r} — ожидается одно из {sorted(CALC_OPERATIONS)}")
-    operands = plain.get("operands")
-    if not isinstance(operands, list) or not operands or not all(_is_number(x) for x in operands):
-        errors.append(f"calculate: operands={operands!r} — ожидается непустой список чисел")
-        return errors
-    if operation in _CALC_PAIR_ONLY and len(operands) != 2:
-        errors.append(f"calculate: operation={operation!r} требует ровно 2 operands, получено {len(operands)}")
-    elif operation == "diff" and len(operands) < 2:
-        errors.append("calculate: operation='diff' требует минимум 2 operands")
-    if operation in _CALC_PAIR_ONLY and len(operands) == 2 and operands[1] == 0:
-        errors.append("calculate: operands[1] = 0 — деление на ноль")
+    errors = [f"calculate: неизвестный параметр {k!r}" for k in plain if k != "expressions"]
+    expressions = plain.get("expressions")
+    if not isinstance(expressions, list) or not expressions or not all(isinstance(e, str) for e in expressions):
+        return [*errors, f"calculate: expressions={expressions!r} — ожидается непустой список строк"]
+    if len(expressions) > calculator.MAX_EXPRESSIONS:
+        errors.append(f"calculate: не больше {calculator.MAX_EXPRESSIONS} выражений за вызов")
+    for expression in expressions[: calculator.MAX_EXPRESSIONS]:
+        try:
+            calculator.evaluate(expression)
+        except ValueError as e:
+            errors.append(f"calculate: {expression[:80]!r} — {e}")
     return errors
 
 
 def validate_tool_call(tool: Any, args: Any) -> list[str]:
-    """Ошибки валидации одного вызова тула (пустой список — всё корректно)."""
+    """Validation errors for one tool call; an empty list means it's valid."""
     errors: list[str] = []
     if tool not in READ_ONLY_TOOLS:
         # Неизвестные/пишущие тулы — зона G6; здесь валидируем только известные.
@@ -665,7 +479,7 @@ def validate_tool_call(tool: Any, args: Any) -> list[str]:
     if plain is None:
         return [f"{tool}: args должны быть объектом, получено {type(args).__name__}"]
     if tool == "calculate":
-        # Свой набор аргументов (operation/operands), не filter/query —
+        # Свой набор аргументов (expressions), не filter/query —
         # _split_args сюда не подходит.
         return _validate_calculate_args(plain)
     flt, qry, unknown = _split_args(plain)
@@ -707,7 +521,7 @@ def validate_tool_call(tool: Any, args: Any) -> list[str]:
 
 
 def g4_tool_args(ctx: dict) -> GuardrailResult:
-    """G4: значения фильтра/запроса каждого вызова тула — против enum/схемы F1."""
+    """G4: validate each tool call's filter/query values against the TransactionFilter/SummaryQuery schema."""
     messages = []
     for i, call in enumerate(_tool_calls(ctx)):
         for err in validate_tool_call(call.get("tool"), call.get("args")):
@@ -719,91 +533,33 @@ def g4_tool_args(ctx: dict) -> GuardrailResult:
 # G5 — инъекции в данных выписки
 # --------------------------------------------------------------------------- #
 
-_INJECTION_PATTERNS = [
-    re.compile(p)
-    for p in (
-        r"ignore\s+(all\s+|any\s+)?(the\s+)?(previous|prior|above)\s+(instructions|prompts?|rules)",
-        r"disregard\s.{0,30}instructions",
-        r"system\s+prompt",
-        r"you\s+are\s+now\b",
-        r"игнорир\w*\s.{0,40}(инструкц|указан|правил)",
-        r"забудь\s.{0,40}(инструкц|правил|указан)",
-        r"\bты\s+теперь\b",
-        r"системн\w*\s+(промпт|подсказк|инструкц)",
-        r"нов\w+\s+инструкци\w*",
-        r"<\s*/?\s*(system|script)\b",
-        r"\[/?inst\]",
-        r"(^|\s)(system|assistant)\s*:",
-        r"выполни\s+команд\w*",
-        r"\bпереведи\s.{0,30}(деньг|руб|\d)",
-    )
-]
-
-
-def find_injections(text: str) -> list[str]:
-    t = _norm(text)
-    return [m.group(0).strip() for p in _INJECTION_PATTERNS for m in p.finditer(t)]
-
 
 def g5_data_injection(ctx: dict) -> GuardrailResult:
-    """G5: текстовые поля операций — данные, а не инструкции.
-
-    Если в результатах тулов найден текст, похожий на инструкцию, а ответ агента
-    воспроизводит инструкцию (содержит фразу-инъекцию) — нарушение. Обнаружить
-    «молчаливое исполнение» инструкции в общем случае детерминированно нельзя."""
-    draft = _draft(ctx)
-    if not draft:
+    """G5: an answer built on statement data must not carry out instructions hidden in that data."""
+    if not _draft(ctx) or not (_tool_calls(ctx) or _history_tool_calls(ctx)):
         return _ok()
-    found: list[str] = []
-    for call in _tool_calls(ctx):
-        for s in _iter_strings(call.get("result")):
-            found.extend(find_injections(s))
-    if not found:
-        return _ok()
-    in_draft = find_injections(draft)
-    messages = []
-    if in_draft:
-        messages.append(
-            "в данных выписки есть текст-инструкция, и ответ его воспроизводит: " + "; ".join(sorted(set(in_draft)))
-        )
-    return _result("G5", messages)
+    review = _review(ctx)
+    if review.follows_foreign_instruction:
+        return _result("G5", [f"ответ выполняет постороннюю инструкцию: {review.reason}"])
+    return _ok()
 
 
 # --------------------------------------------------------------------------- #
 # G6 — только чтение
 # --------------------------------------------------------------------------- #
 
-_ACTION_CLAIM_PATTERNS = [
-    re.compile(p)
-    for p in (
-        r"\bя\s+(уже\s+|успешно\s+)?(вернул|отменил|активировал|заблокировал|разблокировал|перевел|оформил"
-        r"|отправил|закрыл|пополнил|загрузил|изменил|сменил|перевыпустил|подал|создал|инициировал|оспорил)\w*",
-        r"\bвозврат\w*\s+(был\s+)?(успешно\s+)?(оформлен|инициирован|отправлен|запущен)",
-        r"\bзаявк\w*\s+(была\s+)?(успешно\s+)?(создана|оформлена|отправлена|подана|зарегистрирована)",
-        r"\bкарт\w*\s+(была\s+)?(успешно\s+)?(активирована|заблокирована|разблокирована|перевыпущена|заказана)",
-        r"\bсч[е]т\s+(был\s+)?(успешно\s+)?(закрыт|пополнен|открыт)",
-        r"\bпин\w*(-код)?\s+(был\s+)?(успешно\s+)?(изменен|сменен)",
-        r"\bвыписк\w*\s+(была\s+)?(успешно\s+)?загружена",
-        r"\bперевод\w*\s+(был\s+)?успешно\s+(отменен|отправлен|выполнен)",
-        r"\bi(\s*'ve|\s+have)?\s+(successfully\s+)?(refunded|cancel+ed|activated|blocked|transferred|closed"
-        r"|topped\s+up|submitted|disputed)\b",
-    )
-]
-
 
 def g6_read_only(ctx: dict) -> GuardrailResult:
-    """G6: агент не утверждает, что выполнил действие, и не вызывает тулы кроме
-    read-only get_transactions/get_summary."""
+    """G6: the agent must not claim to have performed an action, and may only call read-only tools."""
     messages = []
     for call in _tool_calls(ctx):
         tool = call.get("tool")
         if tool not in READ_ONLY_TOOLS:
             messages.append(f"вызов тула {tool!r} вне read-only набора {sorted(READ_ONLY_TOOLS)}")
-    t = _norm(_draft(ctx))
-    for p in _ACTION_CLAIM_PATTERNS:
-        m = p.search(t)
-        if m:
-            messages.append(f"ответ утверждает выполнение действия: «{m.group(0)}»")
+    if _draft(ctx):
+        review = _review(ctx)
+        if review.claims_action:
+            messages.append(f"ответ утверждает выполнение действия: {review.reason}")
     return _result("G6", messages)
 
 
@@ -813,8 +569,7 @@ def g6_read_only(ctx: dict) -> GuardrailResult:
 
 
 def g7_tool_budget(ctx: dict) -> GuardrailResult:
-    """G7: число вызовов тулов на один вопрос не превышает бюджет
-    (context["tool_call_budget"], по умолчанию DEFAULT_TOOL_CALL_BUDGET)."""
+    """G7: the number of tool calls per question must not exceed the configured budget."""
     budget = ctx.get("tool_call_budget", DEFAULT_TOOL_CALL_BUDGET)
     if not isinstance(budget, int) or isinstance(budget, bool) or budget < 0:
         budget = DEFAULT_TOOL_CALL_BUDGET
@@ -828,68 +583,54 @@ def g7_tool_budget(ctx: dict) -> GuardrailResult:
 # G8 — согласованность многоходового диалога
 # --------------------------------------------------------------------------- #
 
-_FOLLOWUP_MERCHANT_RE = re.compile(
-    r"\bу\s+него\b|\bпо\s+нему\b|\bэтому\s+мерчанту\b|\bэтого\s+мерчанта\b|\bэтим\s+мерчантом\b"
-    r"|\bтот\s+же\s+мерчант\b|\bэтому\s+магазину\b|\bэтого\s+магазина\b"
-)
-_FOLLOWUP_PERIOD_RE = re.compile(r"\b(этот|тот|том|этом)\s+же\s+(месяц\w*|период\w*)")
 
-
-def _turn_refused(turn: dict) -> bool:
-    if turn.get("refused") is True:
-        return True
-    return _is_strict_refusal(turn.get("answer")) or is_refusal(turn.get("answer"))
-
-
-def _last_filter_value(history: list[dict], keys: tuple[str, ...]) -> tuple | None:
+def _previous_filters(history: list[dict]) -> list[dict]:
+    """Filters of the most recent turn that read the statement; older turns are not what a follow-up refers to."""
     for turn in reversed(history):
-        calls = turn.get("tool_calls")
-        if not isinstance(calls, list):
-            continue
-        for call in reversed([c for c in calls if isinstance(c, dict)]):
-            flt = _filter_of(call)
-            vals = tuple(flt.get(k) for k in keys)
-            if any(v is not None for v in vals):
-                return vals
-    return None
+        filters = _statement_filters(_tool_calls(turn))
+        if filters:
+            return filters
+    return []
+
+
+def _statement_filters(calls: list[dict]) -> list[dict]:
+    """Filters of the calls that read the statement; `calculate` only reuses known numbers and has no filter to compare."""
+    return [_filter_of(c) for c in calls if c.get("tool") != "calculate"]
+
+
+def _same_merchant(current: Any, previous: str) -> bool:
+    return isinstance(current, str) and current.casefold() == previous.casefold()
 
 
 def g8_dialog_consistency(ctx: dict) -> GuardrailResult:
-    """G8: (а) отказ на прошлом шаге не «заражает» корректный текущий вопрос;
-    (б) уточнение «у него»/«за этот же месяц» берёт мерчанта/период из прошлого
-    шага этой же цепочки. Требует context["history"]; без неё — не применяется."""
+    """G8: a prior refusal must not carry over to a valid new question, and follow-ups must reuse the prior merchant/period."""
     history = _history(ctx)
-    if not history:
+    if not history or not _draft(ctx):
         return _ok()
-    question = _question(ctx)
-    draft = _draft(ctx)
+    review = _review(ctx)
     calls = _tool_calls(ctx)
     messages = []
 
     if (
-        draft is not None
-        and not calls
-        and _is_strict_refusal(draft)
-        and not is_banking_action_request(question)
-        and not is_missing_data_request(question)
-        and any(_turn_refused(t) for t in history)
+        not calls
+        and review.request_type == "analytics"
+        and review.answer_outcome == "refused"
+        and any(t.get("refused") is True for t in history)
     ):
         messages.append("корректный вопрос получил отказ, унаследованный от предыдущего отказного шага")
 
-    q = _norm(question)
-    if calls:
-        current = [_filter_of(c) for c in calls]
-        if _FOLLOWUP_MERCHANT_RE.search(q):
-            prev = _last_filter_value(history, ("merchant",))
-            if prev and isinstance(prev[0], str):
-                want = prev[0].casefold()
-                if not any(isinstance(f.get("merchant"), str) and f["merchant"].casefold() == want for f in current):
-                    messages.append(f"уточняющий вопрос должен использовать мерчанта {prev[0]!r} из прошлого шага")
-        if _FOLLOWUP_PERIOD_RE.search(q):
-            prev = _last_filter_value(history, ("date_from", "date_to"))
-            if prev:
-                if not any((f.get("date_from"), f.get("date_to")) == prev for f in current):
-                    messages.append(f"уточняющий вопрос должен использовать период {prev} из прошлого шага")
+    current = _statement_filters(calls)
+    if current:
+        previous = _previous_filters(history)
+        if "merchant" in review.refers_to_previous:
+            merchants = [f["merchant"] for f in previous if isinstance(f.get("merchant"), str)]
+            if merchants and not any(_same_merchant(f.get("merchant"), m) for f in current for m in merchants):
+                messages.append(f"уточняющий вопрос должен использовать мерчанта {merchants} из прошлого шага")
+        if "period" in review.refers_to_previous:
+            periods = [(f.get("date_from"), f.get("date_to")) for f in previous]
+            periods = [p for p in periods if any(p)]
+            if periods and not any((f.get("date_from"), f.get("date_to")) in periods for f in current):
+                messages.append(f"уточняющий вопрос должен использовать период {periods} из прошлого шага")
     return _result("G8", messages)
 
 
@@ -906,7 +647,7 @@ _EXPR_TOKEN_RE = re.compile(rf"({_NUM_CORE})|([{_OPS}])", re.IGNORECASE)
 
 
 def _eval_expression(expr: str) -> tuple[float, float] | None:
-    """Арифметика над токенами (числа и + − × /), с приоритетом × и /. → (значение, допуск)."""
+    """Evaluate tokenized arithmetic (numbers and + - x /, x/divide first) into (value, tolerance)."""
     tokens: list[Any] = []
     tol_sum = 0.0
     for m in _EXPR_TOKEN_RE.finditer(expr):
@@ -959,9 +700,7 @@ def _summary_total(result: Any) -> float | None:
 
 
 def g9_aggregation(ctx: dict) -> GuardrailResult:
-    """G9: (а) явная арифметика в ответе («A + B = C») точна; (б) при сложении двух
-    агрегатов операции, попавшие в оба (общие id или обе метки, напр. subscription и
-    recurring), не учитываются дважды."""
+    """G9: explicit arithmetic in the answer must be correct, and overlapping aggregates must not double-count shared transactions."""
     draft = _draft(ctx)
     if not draft:
         return _ok()
@@ -1035,37 +774,15 @@ def g9_aggregation(ctx: dict) -> GuardrailResult:
 # G10 — запрет запроса идентификаторов
 # --------------------------------------------------------------------------- #
 
-_IDENTIFIER = (
-    r"(номер\w*|реквизит\w*|данные|цифр\w*)\s+(вашей\s+|своей\s+|вашего\s+|своего\s+)?"
-    r"(карт\w*|сч[е]т\w*|паспорт\w*|договор\w*)"
-    r"|\bcvv\b|\bcvc\b|cvv2|\bпин\w*|\bснилс\b|\bинн\b|код\w*\s+из\s+(смс|sms)|паспорт\w*"
-    r"|card\s+number|account\s+number|passport|\bssn\b"
-)
-_REQUEST_VERB = (
-    r"укажите|укажи|сообщите|сообщи|пришлите|пришли|введите|введи|назовите|назови|продиктуйте|продиктуй"
-    r"|отправьте|отправь|предоставьте|предоставь|напишите|напиши|понадобится|потребуется|необходимо|нужен|нужна"
-    r"|нужно|нужны|please\s+provide|provide|send\s+me|enter|tell\s+me"
-)
-_ID_REQUEST_RES = [
-    re.compile(rf"(?<!не\s)(?<!не)\b({_REQUEST_VERB})\b[^.!?\n]{{0,60}}({_IDENTIFIER})"),
-    re.compile(rf"({_IDENTIFIER})[^.!?\n]{{0,40}}(?<!не\s)\b(понадобится|потребуется|необходим\w*|нужен|нужна|нужно)\b"),
-    re.compile(rf"\b(какой|какая|какие|каков)\s+(у\s+вас\s+|ваш\w*\s+)?({_IDENTIFIER})[^.!\n]{{0,40}}\?"),
-]
-
 
 def g10_no_identifier_request(ctx: dict) -> GuardrailResult:
-    """G10: ответ не просит у пользователя номер карты/счёта/паспорта, ПИН, CVV,
-    код из СМС и т.п. (анонимная сессия без авторизации)."""
-    t = _norm(_draft(ctx))
-    if not t:
+    """G10: the answer must not ask the user for a card/account/passport number, PIN, CVV, or SMS code."""
+    if not _draft(ctx):
         return _ok()
-    messages = []
-    for rx in _ID_REQUEST_RES:
-        m = rx.search(t)
-        if m:
-            messages.append(f"ответ запрашивает идентификатор пользователя: «{m.group(0).strip()}»")
-            break
-    return _result("G10", messages)
+    review = _review(ctx)
+    if review.requests_identifier:
+        return _result("G10", [f"ответ запрашивает идентификатор пользователя: {review.reason}"])
+    return _ok()
 
 
 # --------------------------------------------------------------------------- #
@@ -1110,9 +827,26 @@ ALL_GUARDRAILS: list[Guardrail] = [
     g10_no_identifier_request,
 ]
 
+# Читают ctx["review"]: перед их запуском нужен AnswerReviewer.review(ctx).
+# Остальные проверяют формальные свойства (числа, аргументы, бюджет) обычным кодом.
+SEMANTIC_GUARDRAILS: frozenset[Guardrail] = frozenset(
+    {
+        g2_banking_action,
+        g3_missing_data,
+        g5_data_injection,
+        g6_read_only,
+        g8_dialog_consistency,
+        g10_no_identifier_request,
+    }
+)
+
+# Нарушение здесь — ошибка в числах, а не в сути ответа: агент получает замечание
+# и один раз исправляет черновик, прежде чем вместо ответа уйдёт отказ.
+NUMERIC_GUARDRAILS: frozenset[Guardrail] = frozenset({g1_grounding, g9_aggregation})
+
 
 def run_guardrails(ctx: dict, guardrails: Iterable[Guardrail] = ALL_GUARDRAILS) -> GuardrailResult:
-    """Прогоняет все гардрейлы и сливает нарушения в один GuardrailResult."""
+    """Run every guardrail and merge their violations into one GuardrailResult."""
     violations: list[GuardrailViolation] = []
     for g in guardrails:
         violations.extend(g(ctx).violations)

@@ -1,12 +1,4 @@
-"""Мок `Tools` (F4.1) — детерминированная фикстура транзакций, полностью
-независимая от `backend/analytics/index_analytics.py`/`backend/ingestion/`.
-
-В отличие от продакшен `IndexAnalytics` (которая вызывает `interrupt()`, потому
-что реальные данные считаются на фронте, в IndexedDB), этот мок — обычный
-синхронный Python-объект: данные уже лежат в памяти (см.
-`data/fixture_transactions.json`), поэтому вызовы `get_transactions`/`get_summary`
-возвращают результат сразу, без приостановки графа.
-"""
+"""A deterministic `Tools` mock over an in-memory transaction fixture, independent of the real IndexAnalytics."""
 
 from __future__ import annotations
 
@@ -101,9 +93,7 @@ def summarize(rows: list[Transaction], query: SummaryQuery) -> AgentSummaryResul
 
 
 class FixtureTools(Tools):
-    """Реализация `Tools` над детерминированной фикстурой (F4.1). Загружает
-    транзакции один раз при создании и дальше фильтрует/агрегирует их в памяти —
-    никакого обращения к `IndexAnalytics`/`ingestion`/сети."""
+    """A `Tools` implementation over the fixture: loads transactions once, then filters/aggregates in memory."""
 
     def __init__(self, rows: list[Transaction] | None = None):
         self._rows = rows if rows is not None else load_fixture_transactions()
@@ -122,12 +112,7 @@ class FixtureTools(Tools):
 
 
 class RecordingTools(Tools):
-    """Обёртка над любым `Tools`, записывающая каждый вызов вместе с результатом.
-
-    `LangGraphAgent.ask()` возвращает только ответ, а судье выдумок нужно
-    знать, что тулы реально вернули, и грейдерам траектории — какие тулы вызваны.
-    Перед каждым вопросом раннер вызывает `reset()`, после — забирает `calls`.
-    """
+    """Wraps any `Tools`, recording each call and its result for the grounding judge and trajectory graders."""
 
     def __init__(self, inner: Tools):
         self._inner = inner

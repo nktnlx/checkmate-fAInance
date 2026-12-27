@@ -1,28 +1,22 @@
-"""LLM-as-a-judge: обёртка над `core.llm.LLM` со структурным ответом и кэшем.
-
-Судья — это тот же LLM, а значит он тоже ошибается. Поэтому:
-- вердикт — структурный (`verdict_model`, pydantic), а не текст, который надо разбирать;
-- при каждой правке промпта меняют `version` — она входит в ключ кэша;
-- согласие судьи с разметкой людей проверяют через каппу Коэна (`framework.calibration`).
-"""
+"""LLM-as-a-judge: a cached `core.llm.LLM` wrapper returning a structured verdict instead of free text."""
 
 from __future__ import annotations
 
 from pydantic import BaseModel, ValidationError
 
-from core.llm import LLM, StructuredOutputError
+from core.llm import LLM, StructuredOutputError, ToolCallArgumentsError
 from tests.eval.framework.store import DiskCache
 
 
 PARSE_ATTEMPTS = 3
 
+# Вердикт приходит аргументами tool_call: response_format часть провайдеров игнорирует,
+# и судья отвечает одним словом или JSON'ом произвольной формы.
+SUBMIT_INSTRUCTION = "\n\nРезультат сдай вызовом `submit_verdict` со всеми полями, текстом не отвечай."
+
 
 class LLMJudge:
-    """Один «судья»: фиксированный системный промпт + структурный вердикт.
-
-    Конкретный грейдер (`Grader`) собирает пользовательское сообщение из кейса и
-    результата прогона, а судья отвечает на него вердиктом `verdict_model`.
-    """
+    """One judge: a fixed system prompt plus a structured verdict for whatever user message a Grader builds."""
 
     def __init__(
         self,
@@ -43,16 +37,26 @@ class LLMJudge:
 
         async def call() -> dict:
             messages = [
-                {"role": "system", "content": self._system_prompt},
+                {"role": "system", "content": self._system_prompt + SUBMIT_INSTRUCTION},
                 {"role": "user", "content": user_content},
             ]
-            # Судья иногда отвечает не по схеме (JSON в markdown-обёртке, лишний ключ) —
+            tool = {
+                "type": "function",
+                "function": {
+                    "name": "submit_verdict",
+                    "description": "Сдать вердикт. Вызывается ровно один раз.",
+                    "parameters": self._verdict_model.model_json_schema(),
+                },
+            }
+            # Судья иногда отвечает не по схеме (текстом вместо вызова тула, без нужного поля) —
             # такой вердикт не разобрать, но повторный вызов обычно проходит.
             for attempt in range(PARSE_ATTEMPTS):
                 try:
-                    out = await self._llm.complete(messages, response_format=self._verdict_model)
-                    return out.model_dump(mode="json")
-                except (ValidationError, StructuredOutputError):
+                    out = await self._llm.complete_with_tools(messages, tools=[tool])
+                    if out.tool_call is None:
+                        raise StructuredOutputError(out.text or "")
+                    return self._verdict_model.model_validate(out.tool_call.arguments).model_dump(mode="json")
+                except (ValidationError, StructuredOutputError, ToolCallArgumentsError):
                     if attempt == PARSE_ATTEMPTS - 1:
                         raise
             raise AssertionError("unreachable")

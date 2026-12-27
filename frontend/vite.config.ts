@@ -1,9 +1,8 @@
 import { defineConfig } from "vite";
 
-// В dev-режиме (pnpm dev) HttpGateway ходит по относительным путям
-// (/statements/import, /chat/*) — проксируем их на бэкенд, который слушает
-// отдельный порт (uv run uvicorn ..., по умолчанию 8000). В Docker этого
-// проксирования не нужно: бэкенд сам отдаёт собранный фронт с одного origin.
+// In dev (pnpm dev), HttpGateway calls relative paths (/statements/import, /chat/*);
+// proxy them to the backend's own port (uv run uvicorn, default 8000). Not needed in
+// Docker, where the backend serves the built frontend from the same origin.
 export default defineConfig({
   server: {
     proxy: {

@@ -1,11 +1,4 @@
-"""Калибровка судьи по разметке людей — каппа Коэна.
-
-Accuracy врёт на несбалансированных классах: судья, который всегда говорит PASS,
-на выборке с 80% хороших ответов получит accuracy 0.8. Каппа вычитает согласие,
-которое получилось бы случайно. Ориентир — согласие самих ассесоров между собой
-(`cohen_kappa(a1, a2)`); если κ судьи на dev близка к 1, а на test заметно ниже,
-промпт подогнан под конкретные примеры.
-"""
+"""Calibrate a judge against human labels with Cohen's kappa, since raw accuracy lies on imbalanced classes."""
 
 from __future__ import annotations
 
@@ -39,11 +32,7 @@ async def calibrate(
     predict: Callable[[dict], Awaitable[int]],
     items: Sequence[dict],
 ) -> CalibrationResult:
-    """Прогоняет судью по размеченным людьми примерам.
-
-    `items` — словари с полем `label` (метка человека: 1 — PASS, 0 — FAIL) и всем,
-    что нужно `predict` для вердикта; `predict(item)` возвращает 1/0 от судьи.
-    """
+    """Run the judge over human-labeled items (each with a `label` field, 1=PASS/0=FAIL) and score agreement."""
     labels = [int(x["label"]) for x in items]
     preds = [int(await predict(x)) for x in items]
     mismatches = [x for x, y in zip(items, preds) if int(x["label"]) != y]

@@ -1,11 +1,4 @@
-"""Раннер eval-пайплайна агента: прогоняет размеченный датасет (`data/dataset.json`)
-через `LangGraphAgent` (с реальными гардрейлами) на моке `Tools`, оценивает ответы
-грейдерами (`graders.py`) и считает метрики из чекпоинта.
-
-Использует общий каркас `tests/eval/framework` (грейдеры, судья, кэш, отчёт, пороги).
-Вызывается и детерминированными pytest-тестами (фейковые LLM агента и судьи, см.
-`test_eval_pipeline.py`), и скриптом с живым LLM (`live_eval.py`, вне `uv run pytest`).
-"""
+"""Runs LangGraphAgent over the labeled dataset against mock Tools, grades answers, and computes eval metrics."""
 
 from __future__ import annotations
 
@@ -45,7 +38,7 @@ from tests.eval.agent.mock_tools import RecordingTools
 DATASET_PATH = Path(__file__).parent / "data" / "dataset.json"
 
 # Версия промптов судей: меняется при каждой правке промпта (входит в ключ кэша).
-JUDGE_VERSION = "v4"
+JUDGE_VERSION = "v5"
 
 # Пороги регрессии для CI (`live_eval.py --check` падает, если метрика вышла за порог).
 THRESHOLDS: dict[str, Threshold] = {
@@ -85,8 +78,7 @@ def load_dataset(path: Path = DATASET_PATH) -> list[EvalItem]:
 
 
 def order_items(items: Sequence[EvalItem]) -> list[EvalItem]:
-    """Одиночные вопросы идут как есть, вопросы одной цепочки — подряд и по порядку `step`
-    (они прогоняются на одном `thread_id`)."""
+    """Keep standalone questions as-is; run each chain's questions together, in `step` order, on one thread_id."""
     standalone = [i for i in items if i.chain_id is None]
     chains: dict[str, list[EvalItem]] = {}
     for item in items:
@@ -99,8 +91,7 @@ def order_items(items: Sequence[EvalItem]) -> list[EvalItem]:
 
 
 def judge_llm_from(settings: Settings) -> LLM:
-    """LLM для судей — по `JUDGE_LLM_*` из окружения. Если не задана ни одна из трёх, судьи
-    работают на той же модели, что и агент (с предупреждением); частично заданные — ошибка."""
+    """LLM for judges from JUDGE_LLM_* env vars; falls back to the agent's model if none are set, errors if some are."""
     fields = (settings.judge_llm_base_url, settings.judge_llm_api_key, settings.judge_llm_model)
     if not any(fields):
         print("JUDGE_LLM_* не заданы: судьи работают на модели агента", file=sys.stderr)
@@ -125,9 +116,7 @@ def build_graders(judge_llm: LLM, cache: DiskCache | None = None, version: str =
 
 
 class AgentExecutor:
-    """Задаёт агенту вопрос кейса; между шагами одной цепочки держит `thread_id` и
-    накопленные результаты тулов (для судьи выдумок — ответ на уточняющий вопрос
-    вправе опираться на данные предыдущих шагов)."""
+    """Asks the agent each case's question, carrying thread_id and prior tool results across a chain's steps."""
 
     def __init__(self, agent: LangGraphAgent, tools: RecordingTools):
         self._agent = agent
@@ -140,6 +129,11 @@ class AgentExecutor:
         chat = await self._agent.ask(case.question, thread_id=self._threads.get(case.chain_id))
         calls = list(self._tools.calls)
 
+        # calculate не ходит в Tools, поэтому RecordingTools его не видит; судьям он не нужен, только разбору прогона.
+        state = await self._agent._graph.aget_state({"configurable": {"thread_id": chat.thread_id}})
+        turns = state.values.get("turn_summaries") or [{}]
+        calculations = [c for c in turns[-1].get("tool_calls", []) if c["tool"] == "calculate"]
+
         history: list[ToolCall] = []
         if case.chain_id is not None:
             self._threads[case.chain_id] = chat.thread_id
@@ -149,7 +143,7 @@ class AgentExecutor:
         return RunResult(
             answer=chat.answer,
             tool_calls=calls,
-            meta={"history_tool_calls": history, "thread_id": chat.thread_id},
+            meta={"history_tool_calls": history, "thread_id": chat.thread_id, "calculations": calculations},
         )
 
 
@@ -165,7 +159,7 @@ async def run_agent_eval(
 
 
 def agent_metrics(report: EvalReport) -> dict[str, float | None]:
-    """Метрики чекпоинта поверх строк отчёта."""
+    """Compute the agent eval's headline metrics from the report's rows."""
     expected_refusal = lambda c: c.expected_refusal  # noqa: E731
     answer_expected = lambda c: not c.expected_refusal  # noqa: E731
 
