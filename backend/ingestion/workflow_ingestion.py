@@ -134,7 +134,7 @@ class _ImportState(TypedDict, total=False):
 
 
 class WorkflowIngestion(Ingestion):
-    """Разбор CSV/PDF → нормализованные операции с категорией и метками."""
+    """Parse a CSV/PDF statement into normalized transactions with category and labels."""
 
     def __init__(self, llm: LLM, prompt_reader: PromptReader, settings: Settings):
         self._llm = llm

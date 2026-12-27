@@ -88,15 +88,14 @@ def test_guardrail_contract_importable():
     ok = GuardrailResult(passed=True, violations=[])
     assert ok.violations == []
 
-    # докстринги покрывают все G1-G10 из tools-and-guardrails.md
-    docs = "\n".join(
-        filter(
-            None,
-            [
-                GuardrailResult.__doc__,
-                GuardrailViolation.__doc__,
-            ],
-        )
-    )
-    for i in range(1, 11):
-        assert f"G{i}" in docs, f"G{i} не описан в докстрингах гардрейл-контракта"
+
+def test_each_guardrail_is_documented():
+    from agent import guardrails
+
+    functions = [getattr(guardrails, f"g{i}_{name}") for i, name in enumerate(
+        ["grounding", "banking_action", "missing_data", "tool_args", "data_injection",
+         "read_only", "tool_budget", "dialog_consistency", "aggregation", "no_identifier_request"],
+        start=1,
+    )]
+    for i, fn in enumerate(functions, start=1):
+        assert f"G{i}" in (fn.__doc__ or ""), f"g{i}_* is missing a G{i} docstring"

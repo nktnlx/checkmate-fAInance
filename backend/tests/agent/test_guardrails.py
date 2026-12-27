@@ -19,7 +19,7 @@ from agent.guardrails import (
 from agent.interfaces import AgentSummaryResult, GuardrailResult
 from core.schemas import Category, Label, Status, Transaction
 
-# --- фикстуры из chat-eval-questions.md -------------------------------------
+# --- eval question fixtures --------------------------------------------------
 
 CORRECT_QUESTIONS = [
     # раздел 1
@@ -233,11 +233,7 @@ def test_g1_accepts_numbers_from_json_string_result():
 
 
 def test_g1_accepts_derived_numbers_from_concise_get_summary_month_comparison():
-    """Регрессия на живую находку: get_summary с CONCISE-форматом (дефолт)
-    отдаёт голый {месяц: число} без обёртки "values" — раньше отдельные
-    значения этого словаря не попадали в пул агрегатов вовсе, поэтому ни
-    разность, ни отношение, ни процент изменения между двумя месяцами не
-    считались заземлёнными, хотя оба слагаемых реально пришли из тула."""
+    """Regression: a CONCISE get_summary's bare {month: value} dict must still feed G1's grounded-numbers pool."""
     c = ctx(
         "Сравни мои траты на развлечения в январе и феврале.",
         "Январь: 2 449,00, февраль: 599,00. В феврале на 1 850,00 меньше — "
@@ -254,11 +250,7 @@ def test_g1_accepts_derived_numbers_from_concise_get_summary_month_comparison():
 
 
 def test_g1_accepts_short_date_without_year_as_date_not_number():
-    """Регрессия на живую находку: модель пишет дату без года ("от 24.01"), раз
-    год уже ясен из контекста выписки, а не всегда полный "24.01.2026" — раньше
-    "24.01" парсился как число 24.01 (не дата), оно не находилось среди
-    результатов тулов, и G1 ложно отклонял корректный, полностью заземлённый
-    ответ (деньги 0 и 2390 реально пришли из get_transactions)."""
+    """Regression: a year-less date like "24.01" must parse as a date, not a number, so G1 doesn't false-flag it."""
     c = ctx(
         "Так сколько я потратил на маркетплейсы?",
         "Фактически потрачено на маркетплейсы: 0,00 ₽. Формально (если считать и "
@@ -269,11 +261,7 @@ def test_g1_accepts_short_date_without_year_as_date_not_number():
 
 
 def test_g1_accepts_100_percent_when_two_grounded_aggregates_are_equal():
-    """Живая находка: 'вся сумма категории пришлась на единственный месяц' — два
-    равных агрегата (сумма по категории == сумма по этому же месяцу без фильтра)
-    схлопываются в один элемент set, поэтому a/b*100=100 для них никогда не
-    формируется обычной комбинаторикой по парам — 100.0 добавлен в базовый пул
-    отдельно, как тривиально верное число."""
+    """100% is trivially grounded when two equal aggregates collapse into one set element and can't form a pair."""
     c = ctx(
         "Сколько процентов трат на продукты пришлось на январь?",
         "100% трат на продукты (5 740,07) пришлись на январь.",
@@ -426,11 +414,7 @@ def test_g6_calculate_is_read_only():
 
 
 def test_g1_accepts_calculate_result_as_grounded():
-    """calculate — такой же тул, как get_transactions/get_summary: его числовой
-    результат заземляет ответ напрямую, без нужды расширять комбинаторику G1
-    под N-арную сумму (живая находка: 'сумма по обычным магазинам' — сумма
-    более чем двух агрегатов из group_by=merchant, которую прежняя пара-only
-    комбинаторика G1 заземлить не могла)."""
+    """calculate's numeric result grounds the answer directly, without needing G1's pairwise combinatorics to cover it."""
     c = ctx(
         "Сколько потратили на обычные магазины?",
         "На обычные магазины (кроме маркетплейсов) потрачено 51 590,07 ₽.",

@@ -1,4 +1,4 @@
-"""B.7. Оценка извлечения полей, категорий и меток операций."""
+"""Evaluate extracted fields, categories, and labels against the expected dataset."""
 import json
 from collections import Counter
 from dataclasses import dataclass

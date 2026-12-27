@@ -1,9 +1,4 @@
-"""Базовые типы eval-фреймворка: результат прогона, вердикт грейдера и сам интерфейс `Grader`.
-
-Особенности: `grade` асинхронный (LLM-судья ходит в `core.llm.LLM`, а он async), грейдер не
-привязан к домену — `case` это любой объект с полем `id` (EvalItem агента,
-размеченная выписка ingestion и т.п.), а `result` — `RunResult` ниже.
-"""
+"""Core eval-framework types: RunResult, GradeResult, and the domain-agnostic Grader interface."""
 
 from __future__ import annotations
 
@@ -14,7 +9,7 @@ from typing import Any, Literal
 
 @dataclass
 class ToolCall:
-    """Один вызов тула за прогон: что вызвали, с какими аргументами и что вернулось."""
+    """One tool call during a run: what was called, with which arguments, and what it returned."""
 
     name: str
     args: dict = field(default_factory=dict)
@@ -24,7 +19,7 @@ class ToolCall:
 
 @dataclass
 class RunResult:
-    """Что система (агент, воркфлоу импорта) выдала на один кейс."""
+    """What the system under test (agent, import workflow) produced for one case."""
 
     answer: str | None = None
     tool_calls: list[ToolCall] = field(default_factory=list)
@@ -48,9 +43,7 @@ class GradeResult:
 
 
 class Grader(ABC):
-    """Проверяет один кейс. Кодовые грейдеры детерминированы, судьи (`LLMJudge`) —
-    нет, поэтому их вердикты кэшируются (см. `store.DiskCache`) и калибруются по
-    разметке людей (см. `calibration`)."""
+    """Checks one case; code graders are deterministic, LLMJudge isn't, so its verdicts are cached and calibrated."""
 
     name: str = "grader"
     level: Literal["answer", "trajectory"] = "answer"
@@ -60,4 +53,4 @@ class Grader(ABC):
 
     @abstractmethod
     async def grade(self, case: Any, result: RunResult) -> GradeResult:
-        """Проверяет один кейс и возвращает GradeResult."""
+        """Check one case and return a GradeResult."""

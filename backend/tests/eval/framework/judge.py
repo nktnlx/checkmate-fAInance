@@ -1,10 +1,4 @@
-"""LLM-as-a-judge: обёртка над `core.llm.LLM` со структурным ответом и кэшем.
-
-Судья — это тот же LLM, а значит он тоже ошибается. Поэтому:
-- вердикт — структурный (`verdict_model`, pydantic), а не текст, который надо разбирать;
-- при каждой правке промпта меняют `version` — она входит в ключ кэша;
-- согласие судьи с разметкой людей проверяют через каппу Коэна (`framework.calibration`).
-"""
+"""LLM-as-a-judge: a cached `core.llm.LLM` wrapper returning a structured verdict instead of free text."""
 
 from __future__ import annotations
 
@@ -18,11 +12,7 @@ PARSE_ATTEMPTS = 3
 
 
 class LLMJudge:
-    """Один «судья»: фиксированный системный промпт + структурный вердикт.
-
-    Конкретный грейдер (`Grader`) собирает пользовательское сообщение из кейса и
-    результата прогона, а судья отвечает на него вердиктом `verdict_model`.
-    """
+    """One judge: a fixed system prompt plus a structured verdict for whatever user message a Grader builds."""
 
     def __init__(
         self,

@@ -1,4 +1,4 @@
-"""Из backend: uv run python -m tests.eval.ingestion.live_eval --check"""
+"""Run from backend: uv run python -m tests.eval.ingestion.live_eval --check"""
 import argparse
 import asyncio
 import hashlib

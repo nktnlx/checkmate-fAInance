@@ -6,7 +6,7 @@ from orchestrator.interfaces import ChatResult
 
 
 class _HangingOrchestrator:
-    """ask_chat зависает, пока его не отменят — имитирует долгий вызов LLM."""
+    """ask_chat hangs until cancelled, simulating a slow LLM call."""
 
     def __init__(self):
         self.started = asyncio.Event()

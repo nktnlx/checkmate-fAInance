@@ -3,7 +3,7 @@ from orchestrator.interfaces import Agent, ChatResult, DataStore, Ingestion
 
 
 class Orchestrator:
-    """Координирует импорт и чат."""
+    """Coordinates statement import and chat."""
 
     def __init__(self, ingestion: Ingestion, data_store: DataStore, agent: Agent):
         self._ingestion = ingestion

@@ -50,18 +50,16 @@ _REFUSAL_TEXT = {
 }
 _DEFAULT_REFUSAL_TEXT = "Не могу дать ответ на этот вопрос."
 
-# Высокосигнальные поля для CONCISE-ответа get_transactions (F2.4): агенту для
-# большинства вопросов нужны дата/сумма/мерчант/категория/статус, а не полный
-# дамп Transaction (id, currency, mcc, labels) — ср. agent-implementation-
-# issues.md, п.3. status обязателен даже в CONCISE: без него агент не может
-# отличить реально списанную операцию от отклонённой/отменённой/ещё не
-# проведённой (живой баг — OZON считался потраченным, хотя failed, потому что
-# status не попадал в CONCISE-ответ вообще).
+# High-signal fields for the CONCISE get_transactions response: most questions need
+# date/amount/merchant/category/status, not the full Transaction dump. status must
+# stay even in CONCISE — without it the agent can't tell a completed charge from a
+# declined/reversed/pending one (a real bug: OZON counted as spent while failed,
+# because status was missing from the CONCISE response).
 _CONCISE_TRANSACTION_FIELDS = ("date", "merchant", "amount", "category", "status")
 
 
 def _calculate(operation: str, operands: list[float]) -> float:
-    """Арифметика тула `calculate`; вызывается после validate_tool_call, без повторных проверок."""
+    """Arithmetic for the `calculate` tool; called after validate_tool_call, no re-checking here."""
     if operation == "sum":
         return sum(operands)
     if operation == "average":
@@ -80,14 +78,12 @@ _DEFAULT_RESPONSE_FORMAT = "CONCISE"
 
 
 def _strip_meta(schema: dict) -> dict:
-    """Убирает title/description pydantic-модели — не нужны модели, только структура полей."""
+    """Strip a pydantic model's title/description, keeping only the field structure."""
     return {k: v for k, v in schema.items() if k not in ("title", "description", "$defs")}
 
 
 def _build_tools_schema() -> list[dict]:
-    """JSON Schema тулов для LLM.complete_with_tools(tools=...): filter/query выводятся из
-    TransactionFilter/SummaryQuery, чтобы не дублировать руками; $defs подняты на корень
-    parameters — иначе $ref вида "#/$defs/Category" не резолвится."""
+    """Build the tools' JSON Schema for LLM.complete_with_tools, derived from TransactionFilter/SummaryQuery."""
     filter_schema = TransactionFilter.model_json_schema()
     query_schema = SummaryQuery.model_json_schema()
     defs = {**filter_schema.get("$defs", {}), **query_schema.get("$defs", {})}
@@ -107,6 +103,7 @@ def _build_tools_schema() -> list[dict]:
     }
 
     def with_defs(parameters: dict) -> dict:
+        # $defs must sit at parameters' own root, or "#/$defs/Category"-style $refs won't resolve.
         return {**parameters, "$defs": defs} if defs else parameters
 
     return [
@@ -178,7 +175,7 @@ _TOOL_NAMES = frozenset(t["function"]["name"] for t in _TOOLS_SCHEMA)
 
 
 def _pending_args(tool: str, arguments: dict) -> dict:
-    """Аргументы tool_call → plain-dict для _tool_node; невалидный response_format → CONCISE."""
+    """Turn a tool_call's arguments into a plain dict for _tool_node; an invalid response_format falls back to CONCISE."""
     if tool == "calculate":
         return {"operation": arguments.get("operation"), "operands": arguments.get("operands")}
     response_format = arguments.get("response_format")
@@ -211,10 +208,7 @@ class _GraphState(TypedDict, total=False):
 
 
 class LangGraphAgent(Agent):
-    """Цикл агента: LLM выбирает тул → tool-node вызывает Tools → LLM формулирует ответ.
-    Тулы client-side (см. docs/conventions.md «Доступ агента к IndexedDB») — tool-node
-    дёргает interrupt(), resume — Command(resume=...). guardrails по умолчанию лениво
-    подгружаются из agent.guardrails в рантайме конструктора, а не при импорте модуля."""
+    """Agent loop: the LLM picks a tool, the tool node calls Tools via interrupt()/Command(resume=...), the LLM answers."""
 
     def __init__(
         self,
@@ -244,7 +238,7 @@ class LangGraphAgent(Agent):
         return builder.compile(checkpointer=checkpointer)
 
     def _budget_notice(self, rounds: int) -> dict:
-        """Сообщение модели об оставшемся бюджете тулов; ephemeral — не сохраняется в history."""
+        """Ephemeral system message telling the model how much tool-call budget is left."""
 
         remaining = self._settings.max_tool_calls - rounds
         text = (
@@ -263,8 +257,7 @@ class LangGraphAgent(Agent):
         remaining = self._settings.max_tool_calls - rounds
 
         if remaining <= 0:
-            # Бюджет исчерпан — явно сообщаем об этом модели (F2.2), а не просто
-            # молча отбираем доступ к тулам (ср. agent-implementation-issues.md, п.7).
+            # Budget exhausted: tell the model explicitly instead of silently cutting off tool access.
             notice = {
                 "role": "system",
                 "content": (
@@ -332,7 +325,7 @@ class LangGraphAgent(Agent):
         }
 
     async def _retry_llm(self, state: _GraphState, error_message: dict) -> dict:
-        """Исправимая ошибка на шаге LLM: списываем раунд бюджета и повторяем шаг."""
+        """Recoverable LLM-step error: charge a budget round and retry the step."""
         retry_state = {
             **state,
             "history": state["history"] + [error_message],
@@ -344,15 +337,13 @@ class LangGraphAgent(Agent):
 
     @staticmethod
     def _tool_message(tool_call_id: str | None, content: str) -> dict:
-        """Ответ тула для LLM-транскрипта: role="tool" с tool_call_id нативного вызова."""
+        """Build the tool's reply message for the LLM transcript, tied to the native tool_call_id."""
         if tool_call_id:
             return {"role": "tool", "tool_call_id": tool_call_id, "content": content}
         return {"role": "user", "content": content}
 
     def _finalize(self, state: _GraphState, history: list[dict], draft_answer: str) -> dict:
-        """Прогоняет гардрейлы перед ответом; при нарушении — отказ вместо черновика.
-        В history пишется именно финальный ответ (не черновик), чтобы модель
-        в следующем ходу «помнила» то же, что видел пользователь."""
+        """Run the guardrails before answering; a violation replaces the draft with a refusal."""
 
         context = {
             "question": state.get("question", ""),
@@ -416,7 +407,7 @@ class LangGraphAgent(Agent):
         return result.model_dump_json()
 
     def _tool_error(self, state: _GraphState, message: str) -> dict:
-        """Ошибка валидации аргументов тула — исправимая, списывает раунд бюджета."""
+        """Recoverable tool-argument validation error; charges a budget round."""
 
         history = state["history"] + [
             self._tool_message(state.get("pending_tool_call_id"), f"Ошибка вызова тула: {message}")
@@ -427,14 +418,10 @@ class LangGraphAgent(Agent):
         tool = state["pending_tool"]
         args = state.get("pending_args") or {}
 
-        # G4 — та же проверка, что валидирует tool_calls постфактум в _finalize
-        # (guardrails.validate_tool_call), только здесь выполняется ДО вызова
-        # тула. Семантические ошибки (date_from > date_to, status+statuses
-        # вместе, поле не на своём месте и т.п.) не всегда ловит одна только
-        # pydantic-типизация ниже — без этой проверки такие вызовы either
-        # уходили в Tools с неверными аргументами, либо долетали до G4 в
-        # _finalize уже как жёсткий отказ пользователю без права на повтор.
-        # Здесь же это обычная исправимая ошибка (F2.3) в рамках бюджета.
+        # Same check G4 runs post-hoc in _finalize (guardrails.validate_tool_call), but
+        # here it runs before the tool call, so a semantic error (date_from > date_to,
+        # status+statuses together, etc.) becomes a recoverable retry instead of either
+        # reaching Tools with bad arguments or surfacing as a hard refusal in _finalize.
         arg_errors = validate_tool_call(tool, args)
         if arg_errors:
             return self._tool_error(

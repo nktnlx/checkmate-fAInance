@@ -2,14 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Поля сопоставляются с переменными окружения по имени в верхнем регистре
-    (pydantic-settings), без ручного os.environ.get на каждое поле.
-
-    llm_base_url/llm_api_key/llm_model обязательны — без реального провайдера
-    (см. backend/.env.example) приложение вообще не стартует, а не работает на
-    моковых значениях: pydantic при отсутствии хотя бы одной из них кидает
-    ValidationError со списком всех отсутствующих полей.
-    """
+    """Fields map to uppercase env vars automatically; llm_base_url/llm_api_key/llm_model are required, so a missing provider fails fast instead of running on mock values."""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

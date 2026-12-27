@@ -1,9 +1,4 @@
-"""Универсальный прогон кейсов через грейдеры и отчёт с проверкой порогов.
-
-Без pandas и без привязки к домену: что именно запускать, решает вызывающий (`execute`), а раннер только
-(1) берёт результат из `RunStore` или считает его, (2) прогоняет грейдеры,
-(3) собирает `EvalReport`. Для CI добавлены пороги метрик (`check_thresholds`).
-"""
+"""Domain-agnostic case runner: fetch or compute a result, grade it, and collect an EvalReport."""
 
 from __future__ import annotations
 
@@ -36,8 +31,7 @@ class EvalReport:
     rows: list[GradeRow] = field(default_factory=list)
 
     def pass_rate(self, grader: str, where: Callable[[Any], bool] | None = None) -> float | None:
-        """Доля пройденных проверок грейдера `grader` среди кейсов, где он применялся
-        (и где выполнено `where(case)`). None — проверять было нечего."""
+        """Pass rate for `grader` among cases it applied to (and where `where(case)` holds); None if none applied."""
         rows = [
             r for r in self.rows if r.grader == grader and (where is None or where(self.cases[r.case_id]))
         ]
@@ -54,7 +48,7 @@ class EvalReport:
         return [r for r in self.rows if not r.passed]
 
     def summary(self) -> dict[str, float | None]:
-        """Доля пройденных проверок по каждому грейдеру."""
+        """Pass rate per grader."""
         return {name: self.pass_rate(name) for name in dict.fromkeys(r.grader for r in self.rows)}
 
     def to_dict(self) -> dict:
@@ -71,8 +65,7 @@ async def run_eval(
     graders: Sequence[Grader],
     store: RunStore | None = None,
 ) -> EvalReport:
-    """Кейсы выполняются строго по порядку (важно для цепочек вопросов на одном
-    треде — состояние между шагами держит сам `execute`)."""
+    """Cases run strictly in order, since `execute` may hold state across a thread's chained questions."""
     report = EvalReport()
     for case in cases:
         result = store.get(case.id) if store is not None else None
@@ -101,8 +94,7 @@ class Threshold:
 
 
 def check_thresholds(metrics: dict[str, float | None], thresholds: dict[str, Threshold]) -> list[str]:
-    """Возвращает список нарушений (пустой — регрессии нет). Не посчитанная
-    метрика (None) — тоже нарушение: молча пропущенная проверка хуже упавшей."""
+    """List violations (empty means no regression); an uncomputed metric (None) counts as one too."""
     violations = []
     for name, t in thresholds.items():
         value = metrics.get(name)

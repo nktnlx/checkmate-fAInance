@@ -1,5 +1,4 @@
 import asyncio
-import pytest
 from agent.interfaces import (
     AgentSummaryResult,
     GuardrailResult,
@@ -57,9 +56,7 @@ class FakeTools(Tools):
 
 
 class FakeLLM(LLM):
-    """Проигрывает заранее заданный сценарий ответов — общий для complete() и
-    complete_with_tools() (в порядке вызовов); если очередной элемент
-    сценария — исключение (экземпляр), кидает его вместо возврата значения."""
+    """Plays back a scripted sequence of responses shared across complete()/complete_with_tools(); an Exception item is raised."""
 
     def __init__(self, script: list):
         self._script = list(script)
@@ -81,12 +78,12 @@ class FakeLLM(LLM):
 
 
 def tool(name: str, **arguments) -> ToolCallResult:
-    """Сценарный ответ модели «вызвать тул» (нативный tool_call)."""
+    """A scripted "call this tool" model response (native tool_call)."""
     return ToolCallResult(tool_call=ToolCall(name=name, arguments=arguments))
 
 
 def text(answer: str) -> ToolCallResult:
-    """Сценарный ответ модели текстом, без вызова тула."""
+    """A scripted plain-text model response, with no tool call."""
     return ToolCallResult(text=answer)
 
 
@@ -166,14 +163,7 @@ def test_invalid_tool_args_recoverable():
 
 
 def test_misplaced_query_field_is_recoverable_not_silently_ignored():
-    """Регрессия: direction — поле filter, а не query. Раньше SummaryQuery не
-    запрещал лишние поля, поэтому `query: {"direction": "expense", ...}`
-    молча игнорировался (агрегат считался БЕЗ фильтра по направлению —
-    неверный ответ), а G4 ловил это только постфактум в _finalize, без шанса
-    на повтор (жёсткий отказ). TransactionFilter/SummaryQuery теперь
-    extra="forbid" — это превращается в исправимую ошибку ValidationError в
-    _tool_node (F2.3), модель может повторить попытку, разместив direction
-    в filter."""
+    """Regression: a misplaced `direction` in query (not filter) must raise a recoverable ValidationError, not be silently dropped."""
     rows = [make_transaction(amount=-100.0)]
     tools = FakeTools(rows)
     llm = FakeLLM(
@@ -296,9 +286,7 @@ def test_summary_concise_shorter_than_detailed():
 
 
 def test_ask_returns_direct_answer_without_tool_call():
-    """Тул не нужен — нативный tool-calling выражает это ответом текстом
-    (tool_call is None): агент сразу финализирует этот текст как ответ, ни
-    один тул не вызывается, LLM вызвана ровно один раз."""
+    """When tool_call is None, the agent finalizes the text directly: no tool is called, the LLM runs exactly once."""
     tools = FakeTools([make_transaction()])
     llm = FakeLLM([text("прямой ответ")])
     agent = make_agent(tools, llm, make_settings())
@@ -313,8 +301,7 @@ def test_ask_returns_direct_answer_without_tool_call():
 
 
 def test_tool_call_with_native_history_format():
-    """Вызов тула записывается в LLM-транскрипт в формате OpenAI chat API:
-    assistant-сообщение с tool_calls, затем role="tool" с тем же tool_call_id."""
+    """A tool call is recorded in the OpenAI chat API format: an assistant tool_calls message, then a role="tool" reply."""
     llm = FakeLLM([tool("get_transactions", filter={}), text("готово")])
     agent = make_agent(FakeTools([make_transaction()]), llm, make_settings())
 
@@ -350,9 +337,7 @@ def test_response_format_defaults_to_concise():
 
 
 def test_malformed_tool_call_arguments_are_recoverable():
-    """ToolCallArgumentsError (невалидный JSON в arguments от провайдера) не
-    роняет запрос: модели сообщается об ошибке, раунд бюджета списывается,
-    шаг LLM повторяется."""
+    """A ToolCallArgumentsError doesn't crash the request: the model is told, a budget round is charged, and it retries."""
     tools = FakeTools([make_transaction()])
     llm = FakeLLM(
         [
@@ -457,14 +442,7 @@ def test_failing_guardrail_replaces_draft_answer():
 
 
 def test_g4_semantic_arg_error_is_recoverable_before_tool_call():
-    """date_from > date_to — ошибка, которую ловит только семантическая
-    проверка guardrails.validate_tool_call (G4), а не типизация pydantic (даты
-    по отдельности корректны). Раньше такой вызов реально уходил в Tools с
-    противоречивыми аргументами и либо возвращал мусор, либо долетал до G4
-    только в _finalize — жёстким отказом без права на повтор. Теперь G4
-    проверяется в _tool_node ДО вызова Tools — это исправимая ошибка (F2.3),
-    модель повторяет попытку в рамках бюджета, пользователь вообще не видит
-    отказа."""
+    """A date_from > date_to error is caught by validate_tool_call before Tools is called, as a recoverable retry, not a hard refusal."""
     rows = [make_transaction()]
     tools = FakeTools(rows)
     llm = FakeLLM(
@@ -485,9 +463,7 @@ def test_g4_semantic_arg_error_is_recoverable_before_tool_call():
 
 
 def test_same_thread_id_continues_conversation_history():
-    """Многоходовой диалог: повторное ask() с тем же thread_id не начинает
-    разговор с чистого листа — модель видит и предыдущий вопрос, и реально
-    показанный пользователю финальный ответ (а не сырой JSON решения)."""
+    """A second ask() on the same thread_id continues the conversation: the model sees the prior question and final answer."""
     llm = FakeLLM(
         [
             text("Ответ 1"),
@@ -511,8 +487,7 @@ def test_same_thread_id_continues_conversation_history():
 
 
 def test_new_thread_id_starts_fresh_conversation():
-    """Разные thread_id (как и None по умолчанию) не делят историю — второй
-    вопрос без указания треда не должен видеть первый."""
+    """Different thread_ids (and the default None) don't share history."""
     llm = FakeLLM(
         [
             text("Ответ 1"),
@@ -529,13 +504,7 @@ def test_new_thread_id_starts_fresh_conversation():
 
 
 def test_followup_without_new_tool_call_is_grounded_by_prior_turn_in_same_thread():
-    """Живая находка: второй вопрос того же треда без нового вызова тула,
-    отвеченный по числу из ПРЕДЫДУЩЕГО хода (861,00 — реально пришло из тула в
-    первом ходе), ложно считался G1 незаземлённым — context гардрейлов видел
-    tool_calls только текущего хода. turn_summaries несёт это число через
-    _GraphState.turn_summaries в context['history'] следующего хода (см.
-    _finalize/ask()), используем здесь РЕАЛЬНЫЕ ALL_GUARDRAILS, а не фейки,
-    чтобы проверить саму G1-проверку, а не только сантехнику треда."""
+    """Regression: a follow-up answered from a prior turn's number (no new tool call) must still pass G1 via turn_summaries."""
     rows = [make_transaction(amount=-861.0)]
     tools = FakeTools(rows)
     llm = FakeLLM(

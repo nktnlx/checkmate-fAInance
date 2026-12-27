@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 class StructuredOutputError(Exception):
-    """response_format не распарсился из ответа провайдера; raw_content — сырой ответ."""
+    """response_format failed to parse from the provider's reply; raw_content holds the raw response."""
 
     def __init__(self, raw_content: str):
         super().__init__(f"LLM не вернул валидный JSON по схеме: {raw_content!r}")
@@ -21,7 +21,7 @@ class StructuredOutputError(Exception):
 
 
 class ToolCallArgumentsError(Exception):
-    """Провайдер вызвал тул с невалидным JSON в arguments; raw_arguments — сырая строка."""
+    """The provider called a tool with invalid JSON in arguments; raw_arguments holds the raw string."""
 
     def __init__(self, tool_name: str, raw_arguments: str):
         super().__init__(f"LLM вызвал тул {tool_name!r} с невалидным JSON в arguments: {raw_arguments!r}")
@@ -31,7 +31,7 @@ class ToolCallArgumentsError(Exception):
 
 @dataclass
 class ToolCall:
-    """Вызов тула: имя + уже распарсенные аргументы."""
+    """A tool call: name plus already-parsed arguments."""
 
     name: str
     arguments: dict
@@ -39,7 +39,7 @@ class ToolCall:
 
 @dataclass
 class ToolCallResult:
-    """Результат complete_with_tools: либо tool_call, либо text — ровно одно из двух."""
+    """Result of complete_with_tools: exactly one of tool_call or text is set."""
 
     tool_call: ToolCall | None = None
     text: str | None = None
@@ -61,7 +61,7 @@ class LLM(ABC):
         tools: list[dict],
         **params,
     ) -> ToolCallResult:
-        """Нативный tool-calling: провайдер решает, вызвать ли один из `tools` или ответить текстом."""
+        """Native tool-calling: the provider decides whether to call a tool or answer in text."""
 
 
 class OpenAiCompatibleLLM(LLM):

@@ -1,7 +1,4 @@
-"""Грейдеры траектории Оценивают не ответ, а путь к нему: какие
-тулы вызваны, в каком порядке и сколько раз. Берут `case.trajectory`
-(`TrajectorySpec`) и `result.tool_calls`; кейс без спецификации пропускается.
-"""
+"""Trajectory graders: judge the path (which tools, in what order, how many), not the answer itself."""
 
 from __future__ import annotations
 
