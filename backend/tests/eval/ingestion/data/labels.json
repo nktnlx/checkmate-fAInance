@@ -1,0 +1,16 @@
+[
+  {"date":"2026-01-01","account_amount":"-299","description":"NETFLIX","labels":["subscription","recurring"]},
+  {"date":"2026-01-02","account_amount":"-350","description":"CAFE SUN","labels":[]},
+  {"date":"2026-01-02","account_amount":"-350","description":"CAFE SUN","labels":["duplicate"]},
+  {"date":"2026-01-05","account_amount":"-220","description":"BAKERY","labels":[]},
+  {"date":"2026-01-08","account_amount":"-450","description":"MARKET","labels":[]},
+  {"date":"2026-01-11","account_amount":"-370","description":"FOOD","labels":[]},
+  {"date":"2026-02-01","account_amount":"-299","description":"NETFLIX","labels":["subscription","recurring"]},
+  {"date":"2026-02-03","account_amount":"-40000","description":"TECHNOSKLAD","labels":["anomaly"]},
+  {"date":"2026-02-05","account_amount":"-350","description":"CAFE SUN","labels":[]},
+  {"date":"2026-03-01","account_amount":"-299","description":"NETFLIX","labels":["subscription","recurring"]},
+  {"date":"2026-03-02","account_amount":"-350","description":"CAFE SUN","labels":[]},
+  {"date":"2026-03-02","account_amount":"-350","description":"CAFE SUN","labels":["duplicate"]},
+  {"date":"2026-03-05","account_amount":"-49000","description":"LAPTOP STORE","labels":["anomaly"]},
+  {"date":"2026-03-06","account_amount":"-399","description":"SPOTIFY","labels":["subscription"]}
+]

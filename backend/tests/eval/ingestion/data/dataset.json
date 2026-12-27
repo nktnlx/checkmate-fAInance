@@ -1,0 +1,9 @@
+{
+  "manifests": [
+    "manifest.json",
+    "bank_reference/manifest.json",
+    "russian_extended/manifest.json",
+    "holdout/manifest.json"
+  ],
+  "files": [{"input": "labels.csv", "expected": "labels.json"}]
+}
