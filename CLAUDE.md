@@ -46,6 +46,7 @@ HTTP API (контракт `gateway` ↔ `app`, тоже не менять са�
 - `POST /statements/import`
 - `POST /chat/message`
 - `POST /chat/continue`
+- `POST /chat/stop`
 
 Аналитика (суммы, выборка по меткам) по HTTP не ходит: `gateway` считает её на фронте
 через `storage`/IndexedDB (см. `Gateway.getSummary`/`getTransactions` и
@@ -55,9 +56,9 @@ docs/conventions.md), агент — через `Tools` по тому же пр�
 
 ```
 backend/        # Python, FastAPI — см. docs/conventions.md
+                # синтетические выписки + эталоны — в backend/ingestion/statement_samples/
 frontend/       # TypeScript, Vite — см. docs/conventions.md
 docs/           # чекпоинты, конвенции, критерии
-data/           # синтетические выписки + эталоны
 Dockerfile, docker-compose.yml   # единая точка запуска всего стека
 ```
 

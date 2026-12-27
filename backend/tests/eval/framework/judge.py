@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ValidationError
 
-from core.llm import LLM, StructuredOutputError
+from core.llm import LLM, StructuredOutputError, ToolCallArgumentsError
 from tests.eval.framework.store import DiskCache
 
 
 PARSE_ATTEMPTS = 3
+
+# Вердикт приходит аргументами tool_call: response_format часть провайдеров игнорирует,
+# и судья отвечает одним словом или JSON'ом произвольной формы.
+SUBMIT_INSTRUCTION = "\n\nРезультат сдай вызовом `submit_verdict` со всеми полями, текстом не отвечай."
 
 
 class LLMJudge:
@@ -33,16 +37,26 @@ class LLMJudge:
 
         async def call() -> dict:
             messages = [
-                {"role": "system", "content": self._system_prompt},
+                {"role": "system", "content": self._system_prompt + SUBMIT_INSTRUCTION},
                 {"role": "user", "content": user_content},
             ]
-            # Судья иногда отвечает не по схеме (JSON в markdown-обёртке, лишний ключ) —
+            tool = {
+                "type": "function",
+                "function": {
+                    "name": "submit_verdict",
+                    "description": "Сдать вердикт. Вызывается ровно один раз.",
+                    "parameters": self._verdict_model.model_json_schema(),
+                },
+            }
+            # Судья иногда отвечает не по схеме (текстом вместо вызова тула, без нужного поля) —
             # такой вердикт не разобрать, но повторный вызов обычно проходит.
             for attempt in range(PARSE_ATTEMPTS):
                 try:
-                    out = await self._llm.complete(messages, response_format=self._verdict_model)
-                    return out.model_dump(mode="json")
-                except (ValidationError, StructuredOutputError):
+                    out = await self._llm.complete_with_tools(messages, tools=[tool])
+                    if out.tool_call is None:
+                        raise StructuredOutputError(out.text or "")
+                    return self._verdict_model.model_validate(out.tool_call.arguments).model_dump(mode="json")
+                except (ValidationError, StructuredOutputError, ToolCallArgumentsError):
                     if attempt == PARSE_ATTEMPTS - 1:
                         raise
             raise AssertionError("unreachable")

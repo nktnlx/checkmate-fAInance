@@ -13,13 +13,14 @@ from tests.eval.framework import GradeResult, Grader, LLMJudge, RunResult, ToolC
 
 # --- ExpectedValueGrader ------------------------------------------------------
 
-_NUM_RE = re.compile(r"-?\d[\d\s]*(?:[.,]\d+)?")
+# Пробел внутри числа — только разделитель тысяч («12 800»): иначе «15 000\n2. …» склеивается с номером пункта.
+_NUM_RE = re.compile(r"-?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)|\d+)(?:[.,]\d+)?")
 
 
 def numbers_in(text: str) -> list[float]:
     out = []
     for raw in _NUM_RE.findall(text):
-        token = raw.replace(" ", "").replace(",", ".")
+        token = re.sub(r"\s", "", raw).replace(",", ".")
         try:
             out.append(float(token))
         except ValueError:

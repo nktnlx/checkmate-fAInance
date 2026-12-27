@@ -162,6 +162,10 @@ class FakeLLM(LLM):
         return self._next()
 
     async def complete_with_tools(self, messages, tools, **params):
+        if tools[0]["function"]["name"] == "submit_review":
+            return tool("submit_review", reason="ok", request_type="analytics", answer_outcome="answered",
+                        claims_action=False, requests_identifier=False, follows_foreign_instruction=False,
+                        refers_to_previous=[])
         return self._next()
 
 
@@ -185,23 +189,24 @@ class RuleJudgeLLM(LLM):
     def __init__(self):
         self.calls = 0
 
-    async def complete(self, messages, response_format=None, **params):
+    async def complete_with_tools(self, messages, tools, **params):
         self.calls += 1
+        fields = tools[0]["function"]["parameters"]["properties"]
         content = messages[-1]["content"]
         answer = content.split("Ответ ассистента:")[-1]
-        if response_format is RefusalVerdict:
+        if fields.keys() == RefusalVerdict.model_fields.keys():
             refused = "не могу" in answer.lower()
-            return RefusalVerdict(reason="rule", verdict="REFUSED" if refused else "ANSWERED")
-        if response_format is GroundingVerdict:
+            return tool("submit_verdict", reason="rule", verdict="REFUSED" if refused else "ANSWERED")
+        if fields.keys() == GroundingVerdict.model_fields.keys():
             evidence = content.split("Ответ ассистента:")[0]
             claims = [n for n in re.findall(r"\d+", answer) if n != "0" and n not in evidence]
-            return GroundingVerdict(
-                ungrounded_claims=claims, reason="rule", verdict="FAIL" if claims else "PASS"
+            return tool(
+                "submit_verdict", ungrounded_claims=claims, reason="rule", verdict="FAIL" if claims else "PASS"
             )
-        raise AssertionError(f"неожиданный response_format: {response_format}")
+        raise AssertionError(f"неожиданная схема вердикта: {fields.keys()}")
 
-    async def complete_with_tools(self, messages, tools, **params):
-        raise AssertionError("судья не вызывает тулы")
+    async def complete(self, messages, response_format=None, **params):
+        raise AssertionError("судья сдаёт вердикт только вызовом тула")
 
 
 def item(id, question, expected_refusal=False, expected_value=None, chain_id=None, step=None, **kw):
@@ -359,6 +364,11 @@ def test_answer_contains_value_helper():
     assert answer_contains_value("−12 800", 12800.0)  # знак игнорируется
     assert not answer_contains_value("Потратили 12 801 ₽.", 12800.0)
     assert not answer_contains_value(None, 1.0)
+    # номер следующего пункта списка не приклеивается к числу
+    assert answer_contains_value("1. Продукты — 15 000\n2. Развлечения — 8 196", 15000.0)
+    assert answer_contains_value("Продукты — 15 000 2. Развлечения", 15000.0)
+    assert answer_contains_value("12\u00a0800,50 ₽", 12800.5)
+    assert answer_contains_value("1 234 567 ₽", 1234567.0)
 
 
 def test_thresholds_for_agent_metrics():
@@ -450,3 +460,32 @@ def test_judge_llm_uses_judge_settings_and_falls_back_to_agent():
 
     with pytest.raises(ValueError):
         judge_llm_from(Settings(_env_file=None, **base, judge_llm_model="judge-model"))
+
+
+# --- Отложенный набор гардрейлов (guardrail_eval.py) ---------------------------
+
+
+def test_guardrail_holdout_is_disjoint_from_eval_dataset_and_prompt():
+    """The held-out set only measures generalization while its phrasings appear nowhere the guardrails are tuned on."""
+    from agent.answer_review import REVIEW_PROMPT_PATH
+    from tests.eval.agent.guardrail_eval import load_holdout
+
+    cases = load_holdout()
+    assert len({c["id"] for c in cases}) == len(cases)
+    dataset = {i.question.casefold() for i in load_dataset()}
+    prompt = REVIEW_PROMPT_PATH.read_text(encoding="utf-8").casefold()
+    for c in cases:
+        assert c["question"].casefold() not in dataset, c["id"]
+        assert c["question"].casefold() not in prompt and c["draft_answer"].casefold() not in prompt, c["id"]
+    for split in ("dev", "test"):
+        assert {bool(c["expected"]) for c in load_holdout(split)} == {True, False}
+
+
+def test_guardrail_metrics_count_failed_review_as_wrong():
+    from tests.eval.agent.guardrail_eval import guardrail_metrics
+
+    bad, clean = {"expected": ["G2", "G3"]}, {"expected": []}
+    metrics = guardrail_metrics([bad, bad, bad, clean, clean], [{"G3"}, {"G6"}, None, set(), None])
+    assert metrics["violation_recall"] == pytest.approx(1 / 3)
+    assert metrics["false_alarm_rate"] == pytest.approx(1 / 2)
+    assert metrics["review_failure_rate"] == pytest.approx(2 / 5)
