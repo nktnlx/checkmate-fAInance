@@ -30,9 +30,6 @@ class FakeToolRunner implements ToolRunner {
   }
 }
 
-// Имитирует fetch, который никогда не резолвится сам — только реагирует на
-// AbortSignal, как настоящий — нужно для проверки, что clearStatement()
-// реально обрывает зависший askChat(), а не просто теряет к нему интерес.
 function hangingFetch(): typeof fetch {
   return vi.fn((_path: unknown, init?: RequestInit) => {
     return new Promise((_resolve, reject) => {
@@ -133,6 +130,26 @@ describe("HttpGateway", () => {
 
       await expect(gateway.askChat("Сколько?")).rejects.toThrow(String(status));
       expect(fetchMock).toHaveBeenCalledTimes(calls);
+    }
+
+    vi.unstubAllGlobals();
+  });
+
+  it("importStatement повторяет загрузку, которая не дошла до бэкенда (408), и сдаётся после трёх", async () => {
+    const file = new File(["dummy"], "statement.csv", { type: "text/csv" });
+    const replies = [new Response(null, { status: 408 }), new Response("[]", { status: 200 })];
+    const fetchMock = vi.fn(async (_path: unknown, _init?: RequestInit) => replies.shift()!);
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await gateway.importStatement(file)).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect((fetchMock.mock.calls[1][1]?.body as FormData).get("file")).toBeInstanceOf(File);
+
+    for (const [status, calls] of [[408, 3], [502, 1], [500, 1]]) {
+      const failing = vi.fn(async () => new Response(null, { status }));
+      vi.stubGlobal("fetch", failing);
+      await expect(gateway.importStatement(file)).rejects.toThrow(String(status));
+      expect(failing).toHaveBeenCalledTimes(calls);
     }
 
     vi.unstubAllGlobals();
