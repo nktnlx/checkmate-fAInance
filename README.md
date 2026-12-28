@@ -285,7 +285,7 @@ Eval запускался на `deepseek-v4.1-flash-1214`.
 | Дубли, F1 | 1.00 | ≥ 0.90 |
 | Аномалии, F1 | 1.00 | ≥ 0.80 |
 
-Как запустить eval, его ограничения и разбор ошибок описаны в [backend/tests/eval/README.md](backend/tests/eval/README.md).
+Разбор ошибок и ограничения описаны в [отчёте по чекпоинту 3](docs/checkpoint-3.md#результаты-оценки), запуск и методика eval в [backend/tests/eval/README.md](backend/tests/eval/README.md).
 
 ## Статус проекта
 
