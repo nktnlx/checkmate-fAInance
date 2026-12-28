@@ -54,8 +54,6 @@ def test_stop_unknown_thread_is_noop():
 
 
 def test_new_thread_is_not_registered_and_not_cancellable():
-    # thread_id=None (первый вопрос нового треда) — клиент не может прислать
-    # /chat/stop на id, которого у него ещё нет, поэтому нечего регистрировать.
     async def run():
         chat_routes._running_tasks.clear()
         expected = ChatResult(status="done", thread_id="new-id", answer="ok")

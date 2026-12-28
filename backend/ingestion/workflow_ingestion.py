@@ -33,7 +33,6 @@ MASKED_REFERENCE = re.compile(r"(?:операция\s+по\s+(?:карте|сч�
 SUBSCRIPTION = re.compile(r"подписк|subscription|netflix|spotify|яндекс плюс|yandex\*plus|\bokko\b|(?:fit24|фитнес).*(?:абонемент|клуб)", re.I)
 MODEL_BATCH_SIZE = 30
 MODEL_ATTEMPTS = 2
-# Включает ожидание rate limiter'а (до ~3 с); сам ответ на пачку занимает 5-10 с.
 MODEL_TIMEOUT_SECONDS = 30
 NON_MERCHANT_CATEGORIES = {Category.CASH, Category.TRANSFERS, *INCOME_CATEGORIES}
 
@@ -42,8 +41,6 @@ class CategoryBatch(BaseModel):
     categories: dict[str, Category]
 
 
-# Категории приходят аргументами tool_call, а не через response_format: часть провайдеров
-# его игнорирует и отвечает JSON'ом произвольной формы.
 SUBMIT_CATEGORIES_TOOL = {
     "type": "function",
     "function": {
@@ -107,7 +104,6 @@ def transaction_labels(rows: list[Row], merchants: list[str | None], categories:
 
     for indexes in purchases.values():
         ordered = sorted(indexes, key=lambda i: rows[i].moment)
-        # Evaluate nearby distinct payment dates to avoid mistaking a retry for a periodic payment.
         dates = [next(group) for _, group in groupby(ordered, key=lambda i: rows[i].moment.date())]
         for first, second, third in zip(dates, dates[1:], dates[2:]):
             gaps = [(rows[second].moment.date() - rows[first].moment.date()).days,

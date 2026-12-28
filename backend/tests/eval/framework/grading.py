@@ -14,7 +14,7 @@ class ToolCall:
     name: str
     args: dict = field(default_factory=dict)
     result: Any = None
-    error: str | None = None  # None — вызов успешен
+    error: str | None = None
 
 
 @dataclass
@@ -25,8 +25,6 @@ class RunResult:
     tool_calls: list[ToolCall] = field(default_factory=list)
     n_llm_calls: int = 0
     latency: float = 0.0
-    # Произвольный контекст прогона, нужный грейдерам: например, результаты тулов
-    # из предыдущих шагов диалога (для судьи выдумок) или сырой вывод воркфлоу.
     meta: dict = field(default_factory=dict)
 
 
@@ -34,8 +32,8 @@ class RunResult:
 class GradeResult:
     passed: bool
     reason: str = ""
-    score: float | None = None  # доля выполненного, если осмысленна; по умолчанию 1.0 / 0.0
-    details: dict = field(default_factory=dict)  # машинно-читаемые подробности (например, {"refused": True})
+    score: float | None = None
+    details: dict = field(default_factory=dict)
 
     def __post_init__(self):
         if self.score is None:

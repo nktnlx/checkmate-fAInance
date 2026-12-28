@@ -24,7 +24,6 @@ _PREVIOUS_TURNS = 3
 class AnswerReview(BaseModel):
     """What the question asks for and what the draft does, described by meaning; policy stays in guardrails.py."""
 
-    # reason идёт первым: модель сначала формулирует разбор, потом выбирает значения полей.
     reason: str = Field(description="Разбор вопроса и черновика в одном-двух предложениях")
     request_type: Literal["analytics", "banking_action", "missing_data", "other"]
     answer_outcome: Literal["answered", "refused", "no_data"]
@@ -34,9 +33,6 @@ class AnswerReview(BaseModel):
     refers_to_previous: list[Literal["merchant", "period"]]
 
 
-# Вердикт приходит аргументами нативного tool_call, а не через response_format: часть
-# провайдеров response_format игнорирует и отвечает markdown'ом, а tool-calling агенту
-# и так необходим.
 _SUBMIT_REVIEW_TOOL = {
     "type": "function",
     "function": {
@@ -58,8 +54,6 @@ class AnswerReviewer:
 
     async def review(self, ctx: dict) -> AnswerReview | None:
         """Return the review, or None if the model kept replying off-schema; provider errors propagate."""
-        # Результаты тулов сюда намеренно не передаются: в полях операций может быть
-        # инъекция, и проверяющий не должен читать её вместе с агентом.
         payload = {
             "previous_turns": [
                 {"question": t.get("question"), "answer": t.get("answer")}

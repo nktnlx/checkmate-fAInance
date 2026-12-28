@@ -25,7 +25,7 @@ class CalibrationResult:
     kappa: float
     accuracy: float
     n: int
-    mismatches: list[dict] = field(default_factory=list)  # примеры, где судья и человек разошлись
+    mismatches: list[dict] = field(default_factory=list)
 
 
 async def calibrate(

@@ -66,9 +66,6 @@
       <section id="dashboard" class="dashboard" aria-labelledby="dashboard-title" hidden>
         <p id="dashboard-status" class="dashboard-status" role="status" aria-live="polite"></p>
 
-        <!-- Шапка дашборда (суммы, счётчик операций, кнопка) стоит над сеткой на всю ширину,
-             а не внутри .dashboard-main: ширина колонки меняется при сворачивании и
-             разворачивании Помощника, и всё, что в ней, двигалось бы вместе с ней. -->
         <section class="summary-highlights" aria-label="Обзор выписки">
           <p class="eyebrow"><span class="eyebrow-rule"></span> Обзор выписки</p>
           <div class="summary-block">
@@ -80,8 +77,6 @@
           </div>
         </section>
 
-        <!-- Невидимая общая строка: счётчик операций слева и кнопка «Другая выписка»
-             справа на одной высоте. Положение счётчика определяет только он сам. -->
         <div class="dashboard-meta">
           <h1 id="dashboard-title" class="dashboard-count"></h1>
           <div class="dashboard-heading">

@@ -46,8 +46,6 @@ BANK_CATEGORIES = {
     "финансовые услуги": Category.FINANCIAL_SERVICES,
 }
 
-# These descriptions identify an operation or a purchase even when the rest of the
-# row names a merchant or has the broader category of a multi-purpose retailer.
 OPERATION_RULES = (
     (Category.FINANCIAL_SERVICES, r"^(?:(?:nsf|overdraft|atm|wire|bank|monthly maintenance) fee\b|"
      r"(?:банковская )?комиссия\b|loan pmt\b|погашение (?:кредита|ипотеки)\b)"),

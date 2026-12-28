@@ -112,7 +112,7 @@ def test_run_eval_applies_graders_and_builds_report():
         return RunResult(answer="да" if case.id != "b" else "нет")
 
     report = asyncio.run(run_eval(cases, execute, [MustIncludeFacts()]))
-    assert report.count("must_include") == 2  # кейс c без must_include пропущен
+    assert report.count("must_include") == 2
     assert report.pass_rate("must_include") == pytest.approx(0.5)
     assert [r.case_id for r in report.failures()] == ["b"]
     assert report.pass_rate("must_include", where=lambda c: c.id == "a") == 1.0

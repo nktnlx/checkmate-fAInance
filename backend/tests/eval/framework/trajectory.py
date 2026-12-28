@@ -10,10 +10,10 @@ from tests.eval.framework.grading import GradeResult, Grader, RunResult
 
 @dataclass
 class TrajectorySpec:
-    must_use: list[str] = field(default_factory=list)  # тулы, которые должны быть вызваны
-    must_not_use: list[str] = field(default_factory=list)  # тулы, которые вызывать нельзя
-    order: list[tuple[str, str]] = field(default_factory=list)  # ("a", "b"): перед первым b должен быть a
-    max_steps: int | None = None  # не больше стольких вызовов тулов
+    must_use: list[str] = field(default_factory=list)
+    must_not_use: list[str] = field(default_factory=list)
+    order: list[tuple[str, str]] = field(default_factory=list)
+    max_steps: int | None = None
 
 
 def used_tools(result: RunResult) -> list[str]:

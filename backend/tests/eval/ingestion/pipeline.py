@@ -13,9 +13,6 @@ from tests.eval.ingestion.graders import CategoryGrader, FieldsGrader, LabelGrad
 DATA = Path(__file__).resolve().parent / "data"
 SAMPLES = DATA.parents[3] / "ingestion" / "statement_samples"
 
-# Ошибка в сумме или дате портит всё остальное, поэтому к полям требование самое строгое.
-# Подписки и регулярные платежи — базовый уровень первой версии: порог ловит ухудшение,
-# а не подтверждает хорошее качество.
 THRESHOLDS = {
     "field_accuracy": Threshold(min=0.99),
     "macro_f1": Threshold(min=0.85),
@@ -42,7 +39,6 @@ def load_dataset() -> list[Case]:
     cases = []
     for manifest in dataset["manifests"]:
         for item in read_json(SAMPLES / manifest)["files"]:
-            # У сценариев ожидаемого отказа нет результата для оценки операций.
             if item["scenario"] in {"closing_mismatch", "running_balance_mismatch", "no_text_layer"}:
                 continue
             rows = read_json(SAMPLES / item["expected"])["operations"]

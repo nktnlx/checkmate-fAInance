@@ -323,11 +323,6 @@ h1 em {
   padding-top: 58px;
 }
 
-/* Общая строка: счётчик операций (слева) + кнопка «Другая выписка» (справа) — над
-   сеткой, на всю ширину контейнера, поэтому не зависит от состояния Помощника.
-   Занимает по высоте ровно строку счётчика: кнопка вынута из потока и центрируется
-   по ней, так что не двигает счётчик. Правый край кнопки — правый край контейнера,
-   тот же, что у блока Помощника. */
 .dashboard-meta {
   position: relative;
   margin: 0 0 18px;
@@ -339,8 +334,6 @@ h1 em {
   right: 0;
   display: flex;
   justify-content: flex-end;
-  /* -50% — центр по строке счётчика; поправка на то, что иконка «＋» (20px) делает
-     строку кнопки выше и опускает её текст ниже текста счётчика. */
   transform: translateY(calc(-50% - 1.3px));
 }
 
@@ -485,10 +478,6 @@ h1 em {
   min-width: 0;
 }
 
-/* Стандартный размер сумм — clamp ниже. Если обе суммы вместе не помещаются в
-   строку, ui/index.ts (fitSummaryFont) задаёт --summary-fit: общий уменьшенный
-   размер для обеих сумм и разделителя, чтобы строка влезла целиком. Сами суммы
-   не сжимаются flex-ом и не обрезаются — их ширина всегда естественная. */
 .summary-row {
   --summary-size: clamp(38px, 4.5vw, 56px);
   display: flex;
@@ -731,9 +720,6 @@ h2 {
   border-radius: 2px;
   background: var(--paper);
   box-shadow: 0 8px 24px rgba(36, 42, 39, 0.12);
-  /* Не внутри <table> (иначе table-scroll обрезал бы его своим overflow —
-     см. ensureTransactionsPanelFitsFilters/positionFilterPopover в index.ts),
-     поэтому top/left не из CSS, а считаются в JS по месту кнопки-триггера. */
   color: var(--ink);
   font-weight: 400;
   letter-spacing: normal;
@@ -1044,7 +1030,6 @@ td:nth-child(2) {
   margin: 0 0 10px;
 }
 
-/* Обрезка второй колонки рассчитана на таблицу операций дашборда; в чате текст нужен целиком. */
 .msg.answer td:nth-child(2) {
   max-width: none;
 }
@@ -1117,9 +1102,6 @@ td:nth-child(2) {
 
 .chat-status {
   min-height: 0;
-  /* margin-top: auto прижимает статус вместе с формой и подписью под ней
-     к низу .chat-body (flex-column), независимо от того, сколько места
-     заняли сообщения и примеры вопросов выше. */
   margin: auto 0 5px;
   font-size: 13px;
   line-height: 1.45;

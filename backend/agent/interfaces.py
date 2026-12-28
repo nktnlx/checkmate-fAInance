@@ -9,21 +9,16 @@ from core.schemas import Category, Label, Status, Transaction
 class TransactionFilter(BaseModel):
     """Mirrors TransactionFilter in frontend/ui/gateway.ts; all fields optional, no filter means the whole statement."""
 
-    # extra="forbid": a misplaced field (e.g. direction sent in query instead of
-    # filter) raises ValidationError in _tool_node, a recoverable error the model
-    # can retry, rather than being silently dropped and producing a wrong aggregate.
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     label: Label | None = None
     category: Category | None = None
     status: Status | None = None
-    statuses: list[Status] | None = None  # multi-value alternative to status; use one or the other, not both
+    statuses: list[Status] | None = None
     direction: Literal["income", "expense"] | None = None
     merchant: str | None = None
     date_from: str | None = Field(default=None, alias="dateFrom")
     date_to: str | None = Field(default=None, alias="dateTo")
-    # "amount" sorts by the signed value (expenses are negative, so desc finds the
-    # smallest expense, not the largest); "amount_abs" sorts by |amount| instead.
     order_by: Literal["date", "amount", "amount_abs"] | None = None
     order_dir: Literal["asc", "desc"] | None = None
     limit: int | None = None

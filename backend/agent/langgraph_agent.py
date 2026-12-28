@@ -37,12 +37,6 @@ logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT_PATH = Path(__file__).parent / "prompts" / "system_prompt.md"
 
-# Пользовательский текст отказа на случай, если конкретный гардрейл всё же
-# сработал в _finalize (должно быть редкостью для G4 — см. _tool_node, он
-# проверяет аргументы тула через validate_tool_call ДО вызова, так что такие
-# ошибки обычно уходят моделью на исправимый повтор, а не долетают сюда).
-# GuardrailViolation.message — для логов/отладки (см. agent/interfaces.py),
-# наружу уходит эта человекочитаемая формулировка, не внутренний текст.
 _REFUSAL_TEXT = {
     "G1": "Не готов подтвердить этот ответ числами из выписки — переформулируйте, пожалуйста, вопрос.",
     "G2": "Это не аналитика по вашей выписке, а банковская операция — такие я не выполняю, только анализирую уже загруженные данные.",
@@ -58,11 +52,6 @@ _REFUSAL_TEXT = {
 _DEFAULT_REFUSAL_TEXT = "Не могу дать ответ на этот вопрос."
 _REVIEW_FAILED_TEXT = "Не удалось проверить ответ перед отправкой — повторите, пожалуйста, вопрос."
 
-# High-signal fields for the CONCISE get_transactions response: most questions need
-# date/amount/merchant/category/status, not the full Transaction dump. status must
-# stay even in CONCISE — without it the agent can't tell a completed charge from a
-# declined/reversed/pending one (a real bug: OZON counted as spent while failed,
-# because status was missing from the CONCISE response).
 _CONCISE_TRANSACTION_FIELDS = ("date", "merchant", "amount", "category", "status")
 
 
@@ -96,7 +85,6 @@ def _build_tools_schema() -> list[dict]:
     }
 
     def with_defs(parameters: dict) -> dict:
-        # $defs must sit at parameters' own root, or "#/$defs/Category"-style $refs won't resolve.
         return {**parameters, "$defs": defs} if defs else parameters
 
     return [
@@ -188,7 +176,6 @@ def _chat_step(call: dict) -> dict:
     if tool == "get_transactions":
         return {"tool": tool, "args": step_args, "result": {"count": len(data)}}
     step_args["query"] = SummaryQuery.model_validate(args.get("query") or {}).model_dump(mode="json")
-    # DETAILED отдаёт агрегат целиком, CONCISE — только values (см. _render_summary).
     values = data["values"] if args.get("response_format") == "DETAILED" else data
     return {"tool": tool, "args": step_args, "result": values}
 
@@ -205,28 +192,16 @@ def _chat_steps(context: dict, refused: bool) -> list[dict] | None:
 
 
 class _GraphState(TypedDict, total=False):
-    # pending_args — plain dict, не pydantic-модели: состояние проходит через
-    # checkpointer (сериализация), держим в нём только простые JSON-совместимые типы.
     history: list[dict]
     rounds: int
     question: str
     tool_calls: list[dict]
     pending_tool: str | None
     pending_args: dict | None
-    # id нативного tool_call, которым ответ тула (role="tool") привязывается к
-    # assistant-сообщению с tool_calls в history (формат OpenAI chat API).
     pending_tool_call_id: str | None
     answer: str | None
     steps: list[dict] | None
-    # Черновик этого вопроса уже возвращался модели на исправление чисел (см. _correct_numbers).
     corrected: bool
-    # Гардрейл-ориентированная история хода (не путать с history выше — это
-    # LLM-транскрипт для промпта): по ходу на вопрос, {question, answer,
-    # tool_calls, refused}, см. guardrails.py docstring про опциональный ключ
-    # "history" в контексте. Без этого G1/G8/G9 видят только tool_calls
-    # ТЕКУЩЕГО хода — follow-up-вопрос, отвечённый по числам из предыдущего
-    # хода того же треда (без нового вызова тула), ложно считался бы
-    # незаземлённым.
     turn_summaries: list[dict]
 
 
@@ -279,7 +254,6 @@ class LangGraphAgent(Agent):
         remaining = self._settings.max_tool_calls - rounds
 
         if remaining <= 0:
-            # Budget exhausted: tell the model explicitly instead of silently cutting off tool access.
             notice = {
                 "role": "system",
                 "content": (
@@ -295,24 +269,16 @@ class LangGraphAgent(Agent):
         try:
             result = await self._llm.complete_with_tools(messages, tools=_TOOLS_SCHEMA)
         except ToolCallArgumentsError as e:
-            # Провайдер вызвал тул, но arguments — не валидный JSON. Выбран
-            # повтор в рамках бюджета (как _tool_error для невалидных
-            # аргументов), а не отказ: ошибка исправимая, модель обычно
-            # повторяет вызов корректно. Раунд бюджета списывается, поэтому
-            # повторы не могут зациклиться за пределы max_tool_calls.
             return await self._retry_llm(
                 state,
                 {"role": "user", "content": f"Ошибка вызова тула {e.tool_name}: arguments не являются валидным JSON."},
             )
 
         if result.tool_call is None:
-            # Тул не нужен — провайдер сразу ответил текстом (прежний _AnswerDecision).
             return await self._finalize(state, state["history"], result.text or "")
 
         call = result.tool_call
         call_id = f"call_{uuid.uuid4().hex[:12]}"
-        # Assistant-сообщение с tool_calls в формате OpenAI chat API — на него
-        # ответ тула ссылается role="tool" + tool_call_id (см. _tool_message).
         assistant_turn = {
             "role": "assistant",
             "content": None,
@@ -327,10 +293,6 @@ class LangGraphAgent(Agent):
         history = state["history"] + [assistant_turn]
 
         if call.name not in _TOOL_NAMES:
-            # Раньше Literal в _ToolDecision не пропускал неизвестный тул; здесь
-            # это исправимая ошибка в рамках бюджета (validate_tool_call
-            # неизвестные тулы не валидирует, а _tool_node обработал бы его как
-            # get_summary).
             return await self._retry_llm(
                 {**state, "history": history},
                 self._tool_message(
@@ -372,11 +334,6 @@ class LangGraphAgent(Agent):
             "draft_answer": draft_answer,
             "tool_calls": state.get("tool_calls", []),
             "tool_call_budget": self._settings.max_tool_calls,
-            # Предыдущие ходы ЭТОГО ЖЕ треда (не текущий — его ещё нет в
-            # turn_summaries на момент вызова) — G1/G8/G9 считают числа и факты
-            # из них заземлёнными, иначе follow-up-вопрос, отвеченный по уже
-            # полученным ранее числам без нового вызова тула, ложно считался бы
-            # галлюцинацией.
             "history": state.get("turn_summaries", []),
         }
 
@@ -387,7 +344,6 @@ class LangGraphAgent(Agent):
             if problems:
                 return await self._correct_numbers(state, history, draft_answer, problems)
 
-        # Один вызов LLM на ответ, и только если среди гардрейлов есть смысловые.
         needs_review = bool(draft_answer) and any(g in SEMANTIC_GUARDRAILS for g in self._guardrails)
         review = await self._reviewer.review(context) if needs_review else None
         review_failed = needs_review and review is None
@@ -399,11 +355,8 @@ class LangGraphAgent(Agent):
                 violations.extend(guardrail(context).violations)
 
         if review_failed:
-            # Fail closed: непроверенный черновик пользователю не показываем.
             answer = _REVIEW_FAILED_TEXT
         elif violations:
-            # Внутренние подробности (v.message) — только в лог, наружу клиенту
-            # уходит человекочитаемый отказ по guardrail_id, не технический текст.
             for v in violations:
                 logger.warning("guardrail %s violated: %s", v.guardrail_id, v.message)
             seen_ids = dict.fromkeys(v.guardrail_id for v in violations)
@@ -482,10 +435,6 @@ class LangGraphAgent(Agent):
         tool = state["pending_tool"]
         args = state.get("pending_args") or {}
 
-        # Same check G4 runs post-hoc in _finalize (guardrails.validate_tool_call), but
-        # here it runs before the tool call, so a semantic error (date_from > date_to,
-        # status+statuses together, etc.) becomes a recoverable retry instead of either
-        # reaching Tools with bad arguments or surfacing as a hard refusal in _finalize.
         arg_errors = validate_tool_call(tool, args)
         if arg_errors:
             return self._tool_error(
@@ -493,10 +442,6 @@ class LangGraphAgent(Agent):
             )
 
         if tool == "calculate":
-            # Чистая арифметика над уже полученными числами — не ходит в
-            # Tools/IndexAnalytics (это не данные выписки), поэтому не нуждается
-            # ни в TransactionFilter, ни в interrupt(): считается синхронно
-            # прямо здесь. Выражения уже проверены в arg_errors выше.
             result = calculator.calculate(args["expressions"])
             tool_calls = state.get("tool_calls", []) + [{"tool": tool, "args": args, "result": result}]
             history = state["history"] + [
@@ -559,11 +504,6 @@ class LangGraphAgent(Agent):
         if tool_result is not None:
             graph_input = Command(resume=tool_result)
         else:
-            # Многоходовой диалог: тот же thread_id на новом вопросе — не
-            # «чистый лист». history без Annotated-редьюсера в _GraphState
-            # просто перезаписывается последним input, поэтому при продолжении
-            # треда явно дочитываем прошлый чекпоинт и достраиваем историю, а
-            # не начинаем с одного system+user, как для первого вопроса треда.
             snapshot = await self._graph.aget_state(config)
             prior_history = snapshot.values.get("history") if snapshot.values else None
             history = (
@@ -574,8 +514,6 @@ class LangGraphAgent(Agent):
                     {"role": "user", "content": question},
                 ]
             )
-            # turn_summaries — тоже переносим между ходами треда (см. _GraphState),
-            # иначе гардрейлы снова видели бы только текущий ход при продолжении.
             prior_turn_summaries = (snapshot.values.get("turn_summaries") if snapshot.values else None) or []
             graph_input = {
                 "history": history,

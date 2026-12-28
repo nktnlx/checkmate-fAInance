@@ -11,9 +11,6 @@ from pydantic import BaseModel, Field
 
 from tests.eval.framework import GradeResult, Grader, LLMJudge, RunResult, ToolCall
 
-# --- ExpectedValueGrader ------------------------------------------------------
-
-# Пробел внутри числа — только разделитель тысяч («12 800»): иначе «15 000\n2. …» склеивается с номером пункта.
 _NUM_RE = re.compile(r"-?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)|\d+)(?:[.,]\d+)?")
 
 
@@ -46,13 +43,9 @@ class ExpectedValueGrader(Grader):
         return GradeResult(ok, "" if ok else f"в ответе нет числа {case.expected_value}")
 
 
-# --- Судьи --------------------------------------------------------------------
-
-
 def _dump(calls: list[ToolCall | dict]) -> str:
     if not calls:
         return "(тулы не вызывались)"
-    # meta результата, восстановленного из RunStore, содержит вызовы словарями (JSON), а не ToolCall
     calls = [ToolCall(**c) if isinstance(c, dict) else c for c in calls]
     return json.dumps(
         [{"tool": c.name, "args": c.args, "result": c.result, "error": c.error} for c in calls],
@@ -62,8 +55,6 @@ def _dump(calls: list[ToolCall | dict]) -> str:
 
 
 class GroundingVerdict(BaseModel):
-    # Поле идёт первым: модель сначала выписывает пересчёт, а потом выносит вердикт —
-    # без этого судья ошибался в простой арифметике (сумма, процент) и «на глаз» принимал неверные числа.
     calculations: str = Field(
         default="",
         description="Пересчёт шаг за шагом каждого производного числа ответа (сумма, разность, процент, "

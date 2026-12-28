@@ -106,16 +106,11 @@ class OpenAiCompatibleLLM(LLM):
     ) -> str | BaseModel:
         started_at = time.monotonic()
         if response_format is not None:
-            # include_raw=True — без него при неудачном парсинге долетает только
-            # исключение парсера, без доступа к сырому ответу модели, который
-            # нужен для StructuredOutputError.raw_content.
             try:
                 outcome = await self._model.with_structured_output(response_format, include_raw=True).ainvoke(
                     messages, **params
                 )
             except ValidationError as e:
-                # Если провайдер игнорирует схему, openai SDK падает на разборе ещё внутри
-                # запроса, мимо include_raw. Сырой ответ остаётся только в самой ошибке.
                 content = str(e.errors()[0]["input"])
                 logger.warning("llm вернул ответ не по схеме %s: %r", response_format.__name__, content)
                 raise StructuredOutputError(content) from e
@@ -145,10 +140,6 @@ class OpenAiCompatibleLLM(LLM):
         latency_seconds = time.monotonic() - started_at
 
         if raw.invalid_tool_calls:
-            # args здесь — сырая (не распарсенная) строка: LangChain сам не
-            # смог распарсить arguments как JSON и не роняет весь вызов, а
-            # кладёт это сюда вместо tool_calls — то же самое исключение, что
-            # раньше бросал ручной json.loads(raw_arguments).
             bad = raw.invalid_tool_calls[0]
             logger.warning(
                 "llm вызвал тул %s с невалидным JSON в arguments: %r", bad.get("name"), bad.get("args")

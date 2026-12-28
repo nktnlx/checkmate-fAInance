@@ -53,8 +53,6 @@ function limited(lines: string[]): string[] {
   return [...lines.slice(0, MAX_LINES), `…и ещё ${lines.length - MAX_LINES}`];
 }
 
-// Человекочитаемое описание шага. Возвращает обычный текст, а не HTML: внутри
-// могут быть названия из выписки, поэтому вставлять его нужно через textContent.
 export function describeStep(step: ChatStep): StepView {
   switch (step.tool) {
     case "get_transactions":
@@ -65,7 +63,6 @@ export function describeStep(step: ChatStep): StepView {
     case "get_summary": {
       const { group_by: groupBy, metric } = step.args.query;
       const title = `${metric === "count" ? "Количество операций" : "Сумма операций"}${GROUP_TEXT[groupBy]}`;
-      // Месяцы — по порядку, остальное — от крупных к мелким, чтобы под «и ещё N» не ушло главное.
       const entries = Object.entries(step.result).sort(([keyA, a], [keyB, b]) =>
         groupBy === "month" ? keyA.localeCompare(keyB) : Math.abs(b) - Math.abs(a),
       );

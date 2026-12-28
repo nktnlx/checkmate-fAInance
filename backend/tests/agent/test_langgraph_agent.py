@@ -61,7 +61,6 @@ class FakeLLM(LLM):
 
     def __init__(self, script: list, reviews: list | None = None):
         self._script = list(script)
-        # Вердикты проверяющего ответа идут отдельно от сценария агента; по умолчанию — «нарушений нет».
         self._reviews = reviews
         self.calls: list[dict] = []
         self.review_calls: list[dict] = []
@@ -105,7 +104,6 @@ def text(answer: str) -> ToolCallResult:
 
 
 def contents(messages: list[dict]) -> list[str]:
-    # assistant-сообщение с tool_calls несёт content=None (формат OpenAI chat API)
     return [m.get("content") or "" for m in messages]
 
 
@@ -117,9 +115,6 @@ def make_agent(tools, llm, settings=None, guardrails=None) -> LangGraphAgent:
         prompt_reader=PromptReader(),
         guardrails=guardrails if guardrails is not None else [],
     )
-
-
-# --- AC2: решение модели — нативный tool-calling, без ручного JSON-протокола ---
 
 
 def test_old_decision_protocol_removed():
@@ -137,7 +132,6 @@ def test_tools_schema_describes_three_native_tools():
         assert "filter" in props
         assert props["response_format"]["enum"] == ["DETAILED", "CONCISE"]
         assert props["response_format"]["default"] == "CONCISE"
-        # $ref-ы enum-ов фильтра резолвятся от корня parameters
         assert "Category" in by_name[name]["function"]["parameters"]["$defs"]
     assert "query" in by_name["get_summary"]["function"]["parameters"]["properties"]
 
@@ -156,9 +150,6 @@ def test_llm_receives_native_tools_schema():
     assert llm.calls[0]["tools"] is _TOOLS_SCHEMA
 
 
-# --- AC1: невалидные аргументы тула не роняют агента, а дают исправимую ошибку ---
-
-
 def test_invalid_tool_args_recoverable():
     rows = [make_transaction()]
     tools = FakeTools(rows)
@@ -175,7 +166,6 @@ def test_invalid_tool_args_recoverable():
 
     assert result.status == "done"
     assert result.answer == "Вот операции"
-    # тул реально был вызван один раз успешно (первая, невалидная попытка не дошла до Tools)
     assert len(tools.calls) == 1
 
 
@@ -196,7 +186,6 @@ def test_misplaced_query_field_is_recoverable_not_silently_ignored():
 
     assert result.status == "done"
     assert result.answer == "Вы потратили 100 рублей"
-    # тул реально был вызван один раз успешно (первая, невалидная попытка не дошла до Tools)
     assert len(tools.calls) == 1
     assert tools.calls[0][2].group_by == "none"
 
@@ -212,13 +201,8 @@ def test_invalid_tool_args_do_not_raise_unhandled_exception():
     )
     agent = make_agent(tools, llm, make_settings(max_tool_calls=1))
 
-    # Бюджет кончается после единственного (невалидного) раунда — агент должен
-    # вернуть явный ответ, а не упасть ValidationError'ом наружу.
     result = asyncio.run(agent.ask("какой-то вопрос"))
     assert result.status == "done"
-
-
-# --- AC3: модель получает явное сообщение об оставшемся бюджете вызовов тулов ---
 
 
 def test_tool_budget_signaled():
@@ -235,13 +219,10 @@ def test_tool_budget_signaled():
     result = asyncio.run(agent.ask("вопрос"))
     assert result.status == "done"
 
-    # Первый вызов модели: budget не исчерпан (0 из 2 использовано, остался не последний)
     first_messages = llm.calls[0]["messages"]
     first_budget_texts = [m["content"] for m in first_messages if m["role"] == "system" and "Бюджет" in m["content"]]
     assert any("осталось 2" in text for text in first_budget_texts)
 
-    # Второй вызов модели (после одного раунда): остался последний вызов тула —
-    # сообщение должно явно это подчёркивать, до того как бюджет будет исчерпан.
     second_messages = llm.calls[1]["messages"]
     second_budget_texts = [m["content"] for m in second_messages if m["role"] == "system" and "Бюджет" in m["content"]]
     assert any("осталось 1" in text for text in second_budget_texts)
@@ -263,17 +244,12 @@ def test_tool_budget_exhausted_message_is_explicit():
     assert result.status == "done"
     assert result.answer == "окончательный ответ по уже полученным данным"
 
-    # Второй вызов LLM (после исчерпания бюджета) — обычный complete без
-    # response_format, но с явным сообщением об исчерпанном бюджете.
     second_call = llm.calls[1]
     assert second_call["method"] == "complete"
     assert second_call["tools"] is None
     assert second_call["response_format"] is None
     exhausted_texts = [m["content"] for m in second_call["messages"] if m["role"] == "system" and "исчерпан" in m["content"]]
     assert exhausted_texts
-
-
-# --- AC4: CONCISE заметно короче DETAILED для одного и того же результата ---
 
 
 def test_concise_shorter_than_detailed():
@@ -283,9 +259,6 @@ def test_concise_shorter_than_detailed():
     detailed = agent._render_transactions(rows, "DETAILED")
     concise = agent._render_transactions(rows, "CONCISE")
 
-    # Порог ослаблен с /2 до *0.7 после добавления status в CONCISE (живой баг:
-    # без status агент не видит, отклонена ли операция, и считает её потраченными
-    # деньгами) — CONCISE всё ещё заметно короче DETAILED, просто не вдвое.
     assert len(concise) <= len(detailed) * 0.7
 
 
@@ -297,9 +270,6 @@ def test_summary_concise_shorter_than_detailed():
     concise = agent._render_summary(summary, "CONCISE")
 
     assert len(concise) < len(detailed)
-
-
-# --- Общий цикл: обычный ответ без вызова тулов ---
 
 
 def test_ask_returns_direct_answer_without_tool_call():
@@ -340,7 +310,7 @@ def test_response_format_detailed_passed_through_tool_args():
     asyncio.run(agent.ask("покажи операции"))
 
     tool_turn = next(m for m in llm.calls[1]["messages"] if m["role"] == "tool")
-    assert '"mcc"' in tool_turn["content"]  # DETAILED — полная запись, mcc есть только в ней
+    assert '"mcc"' in tool_turn["content"]
 
 
 def test_response_format_defaults_to_concise():
@@ -400,9 +370,6 @@ def test_unknown_tool_name_is_recoverable():
     assert tool_turns and "неизвестный тул" in tool_turns[0]["content"]
 
 
-# --- Guardrails: generic call site tests (the checks themselves live in guardrails.py) ---
-
-
 def _fake_guardrail_always_passes(context: dict) -> GuardrailResult:
     return GuardrailResult(passed=True, violations=[])
 
@@ -451,9 +418,6 @@ def test_failing_guardrail_replaces_draft_answer():
 
     assert result.status == "done"
     assert result.answer != "перевод выполнен"
-    # Внутренний текст GuardrailViolation.message ("для логов/отладки", см.
-    # agent/interfaces.py) наружу клиенту уходить не должен — только
-    # человекочитаемый отказ по guardrail_id (_REFUSAL_TEXT).
     assert "запрошено реальное банковское действие" not in result.answer
     assert result.answer == _REFUSAL_TEXT["G2"]
 
@@ -475,7 +439,6 @@ def test_g4_semantic_arg_error_is_recoverable_before_tool_call():
 
     assert result.status == "done"
     assert result.answer == "Вот операции"
-    # первая, противоречивая попытка не дошла до Tools — реально вызван один раз
     assert len(tools.calls) == 1
 
 
@@ -543,9 +506,6 @@ def test_followup_without_new_tool_call_is_grounded_by_prior_turn_in_same_thread
     assert result2.answer == "Да, верно, именно 861,00, как я и говорил."
 
 
-# --- calculate: арифметика над уже полученными числами, без хождения в Tools ---
-
-
 def test_calculate_tool_evaluates_expressions_without_calling_tools():
     tools = FakeTools([])
     llm = FakeLLM(
@@ -560,7 +520,7 @@ def test_calculate_tool_evaluates_expressions_without_calling_tools():
 
     assert result.status == "done"
     assert result.answer == "Сумма — 400,00, первые два — 87,6%."
-    assert tools.calls == []  # calculate не трогает Tools/IndexAnalytics
+    assert tools.calls == []
 
 
 def test_calculate_invalid_args_is_recoverable():
@@ -578,7 +538,6 @@ def test_calculate_invalid_args_is_recoverable():
 
     assert result.status == "done"
     assert result.answer == "Готово: 3,00."
-    # Ошибка возвращается модели как ответ на её tool_call (role="tool"), не как исключение.
     error_messages = [m["content"] for m in llm.calls[1]["messages"] if m["role"] == "tool"]
     assert any("Ошибка вызова тула" in c for c in error_messages)
 
@@ -592,9 +551,6 @@ def test_g7_uses_the_configured_tool_call_limit():
     )
 
     assert asyncio.run(agent.ask("Посчитай")).answer == "Готово."
-
-
-# --- ChatResult.steps: «Как посчитано» под ответом ---
 
 
 def test_steps_describe_the_calls_behind_the_answer():
@@ -640,9 +596,6 @@ def test_steps_distinguish_reused_data_from_nothing_to_show():
     assert reused.steps == []
     assert small_talk.steps is None
     assert refused.steps is None
-
-
-# --- Смысловая проверка ответа (AnswerReviewer) в цикле агента ---
 
 
 def test_review_verdict_blocks_draft():
@@ -691,9 +644,6 @@ def test_refusal_recognized_by_review_is_remembered_for_next_turn():
     assert first.answer == "Это не ко мне."
     second = asyncio.run(agent.ask("вопрос по выписке", thread_id=first.thread_id))
     assert second.answer == _REFUSAL_TEXT["G8"]
-
-
-# --- Исправление чисел перед отказом (NUMERIC_GUARDRAILS) ---
 
 
 def test_ungrounded_number_is_corrected_via_calculate():

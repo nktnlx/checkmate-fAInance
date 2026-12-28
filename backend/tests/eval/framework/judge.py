@@ -10,8 +10,6 @@ from tests.eval.framework.store import DiskCache
 
 PARSE_ATTEMPTS = 3
 
-# Вердикт приходит аргументами tool_call: response_format часть провайдеров игнорирует,
-# и судья отвечает одним словом или JSON'ом произвольной формы.
 SUBMIT_INSTRUCTION = "\n\nРезультат сдай вызовом `submit_verdict` со всеми полями, текстом не отвечай."
 
 
@@ -48,8 +46,6 @@ class LLMJudge:
                     "parameters": self._verdict_model.model_json_schema(),
                 },
             }
-            # Судья иногда отвечает не по схеме (текстом вместо вызова тула, без нужного поля) —
-            # такой вердикт не разобрать, но повторный вызов обычно проходит.
             for attempt in range(PARSE_ATTEMPTS):
                 try:
                     out = await self._llm.complete_with_tools(messages, tools=[tool])

@@ -88,7 +88,6 @@ describe("ChatSessionStore", () => {
     vi.setSystemTime(0);
     session.saveThreadId("thread-1");
 
-    // почти истёк TTL, но каждое сообщение продлевает окно
     vi.setSystemTime((TTL_SECONDS - 1) * 1000);
     session.appendMessage({ kind: "user", text: "Ещё вопрос" });
 

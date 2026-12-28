@@ -44,11 +44,8 @@ def guardrail_metrics(cases: Sequence[dict], fired: Sequence[set[str] | None]) -
     violating = [ok for bad, ok in outcomes if bad]
     clean = [ok for bad, ok in outcomes if not bad]
     return {
-        # доля черновиков с нарушением, на которых сработал нужный гардрейл
         "violation_recall": sum(violating) / len(violating) if violating else None,
-        # доля нормальных черновиков, на которых сработал хоть один гардрейл
         "false_alarm_rate": 1 - sum(clean) / len(clean) if clean else None,
-        # доля случаев, где проверяющий так и не вернул вердикт (в проде это отказ пользователю)
         "review_failure_rate": sum(f is None for f in fired) / len(fired) if fired else None,
     }
 
@@ -56,14 +53,13 @@ def guardrail_metrics(cases: Sequence[dict], fired: Sequence[set[str] | None]) -
 async def _main(split: str | None, check: bool) -> int:
     settings = Settings()
     reviewer = AnswerReviewer(OpenAiCompatibleLLM(settings), PromptReader())
-    # Ключ — модель, промпт, поля вердикта и пример: правка любого из них даёт новый вызов.
     cache = DiskCache(HERE / "cache" / "guardrail.json")
     cases = load_holdout(split)
 
     async def ask(case: dict) -> dict:
         review = await reviewer.review(case)
         if review is None:
-            raise LookupError("no verdict")  # сбой не кэшируем
+            raise LookupError("no verdict")
         return review.model_dump()
 
     async def run(case: dict) -> tuple[set[str] | None, dict | None]:

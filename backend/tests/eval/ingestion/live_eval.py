@@ -35,7 +35,6 @@ class CachedClassifier:
 
 
 def run_key(model_key, cases):
-    # При изменении импорта или самих выписок нужен новый прогон.
     source = HERE.parents[2] / "ingestion"
     paths = [*sorted(source.glob("*.py")), source / "prompts/system_prompt.md"]
     digest = hashlib.sha256(model_key.encode())

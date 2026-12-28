@@ -21,14 +21,12 @@ from tests.eval.agent.runner import THRESHOLDS, agent_metrics, build_graders, ju
 
 
 async def _main(check: bool) -> int:
-    settings = Settings()  # требует реального backend/.env (llm_base_url/llm_api_key/llm_model)
+    settings = Settings()
     llm = OpenAiCompatibleLLM(settings)
     tools = RecordingTools(FixtureTools())
     agent = LangGraphAgent(tools=tools, llm=llm, settings=settings, prompt_reader=PromptReader())
 
     graders = build_graders(judge_llm_from(settings), DiskCache(HERE / "cache" / "judge.json"))
-    # runs/agent.json caches agent answers, cache/judge.json caches judge verdicts, so a rerun without
-    # changes costs no model calls; bump JUDGE_VERSION to re-judge, or delete runs/agent.json to re-run the agent.
     store = RunStore("agent", HERE / "runs")
     items = load_dataset()
 

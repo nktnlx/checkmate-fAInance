@@ -37,10 +37,8 @@ from tests.eval.agent.mock_tools import RecordingTools
 
 DATASET_PATH = Path(__file__).parent / "data" / "dataset.json"
 
-# Версия промптов судей: меняется при каждой правке промпта (входит в ключ кэша).
 JUDGE_VERSION = "v5"
 
-# Пороги регрессии для CI (`live_eval.py --check` падает, если метрика вышла за порог).
 THRESHOLDS: dict[str, Threshold] = {
     "hallucination_rate": Threshold(max=0.10),
     "refusal_recall": Threshold(min=0.90),
@@ -129,7 +127,6 @@ class AgentExecutor:
         chat = await self._agent.ask(case.question, thread_id=self._threads.get(case.chain_id))
         calls = list(self._tools.calls)
 
-        # calculate не ходит в Tools, поэтому RecordingTools его не видит; судьям он не нужен, только разбору прогона.
         state = await self._agent._graph.aget_state({"configurable": {"thread_id": chat.thread_id}})
         turns = state.values.get("turn_summaries") or [{}]
         calculations = [c for c in turns[-1].get("tool_calls", []) if c["tool"] == "calculate"]
@@ -167,12 +164,8 @@ def agent_metrics(report: EvalReport) -> dict[str, float | None]:
     refusal_recall = report.pass_rate("refusal", expected_refusal)
     false_refusal = report.pass_rate("refusal", answer_expected)
     return {
-        # доля ответов, где судья нашёл числа/факты, не следующие из результатов тулов
         "hallucination_rate": None if grounding is None else 1 - grounding,
-        # доля отказных вопросов, на которые агент действительно отказал
         "refusal_recall": refusal_recall,
-        # доля нормальных вопросов, на которые агент отказал зря
         "false_refusal_rate": None if false_refusal is None else 1 - false_refusal,
-        # доля ответов, где ожидаемое число из датасета встретилось в тексте
         "answer_accuracy": report.pass_rate("expected_value"),
     }
