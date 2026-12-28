@@ -214,6 +214,40 @@ docker compose up --build
 
 Приложение откроется на [localhost:8000](http://localhost:8000).
 
+### Для разработки
+
+Понадобятся Docker, [uv](https://docs.astral.sh/uv/), Node.js 22+ и [pnpm](https://pnpm.io/). Файл `backend/.env` нужен
+тот же. Каждый блок запускается из корня репозитория, бэкенд и фронтенд — в отдельных терминалах.
+
+Redis, в нём хранятся диалоги агента:
+
+```bash
+docker compose up -d redis
+```
+
+Бэкенд на порту 8000:
+
+```bash
+cd backend
+uv sync
+REDIS_URL=redis://localhost:6379 uv run uvicorn app.main:app --reload
+```
+
+Фронтенд на [localhost:5173](http://localhost:5173), запросы к API он передаёт бэкенду:
+
+```bash
+cd frontend
+pnpm install
+pnpm dev
+```
+
+Тесты не обращаются к LLM, ключ для них не нужен:
+
+```bash
+(cd backend && uv run pytest)
+(cd frontend && pnpm test)
+```
+
 ## Как пользоваться
 
 1. Загрузите выписку в CSV или PDF. Поддерживаются дебетовые карты и платёжные счета Сбера, Т-Банк и формат
