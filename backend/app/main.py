@@ -26,8 +26,6 @@ STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static")
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings()
 
-    # Единственное место настройки логирования — дальше каждый модуль сам берёт
-    # logging.getLogger(__name__), без инъекции через конструкторы.
     logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
     llm = OpenAiCompatibleLLM(settings)
@@ -36,15 +34,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ingestion = WorkflowIngestion(llm, prompt_reader, settings)
     index_analytics = IndexAnalytics()
 
-    # AsyncRedisSaver — чекпоинтер треда агента (многопользовательский бэкенд,
-    # thread_id живёт скользящее окно TTL, а не вечно в памяти процесса — см.
-    # agent/langgraph_agent.py и Settings.thread_ttl_seconds). Поднимается один
-    # раз на весь процесс через FastAPI lifespan, а не на каждый запрос:
-    # asetup() создаёт индексы RediSearch (нужны один раз при старте), а не на
-    # каждый вызов агента. ttl.default_ttl — в МИНУТАХ (контракт библиотеки, не
-    # секунды, как в settings.thread_ttl_seconds, отсюда /60), refresh_on_read
-    # — чтение чекпоинта (ask() на существующий thread_id) тоже сдвигает TTL,
-    # не только запись.
     ttl = {"default_ttl": settings.thread_ttl_seconds / 60, "refresh_on_read": True}
     async with AsyncRedisSaver.from_conn_string(settings.redis_url, ttl=ttl) as checkpointer:
         await checkpointer.asetup()

@@ -16,7 +16,6 @@ class DiskCache:
     """On-disk model-response cache keyed by a hash of the input."""
 
     def __init__(self, path: str | Path | None):
-        # path=None — кэш только в памяти (для юнит-тестов).
         self.path = Path(path) if path is not None else None
         self.data: dict = {}
         if self.path is not None and self.path.exists():
@@ -43,7 +42,6 @@ class RunStore:
     """Saves per-case run results to `<directory>/<name>.json`."""
 
     def __init__(self, name: str, directory: str | Path | None):
-        # directory=None — хранилище в памяти (для юнит-тестов).
         self.path: Path | None = None
         self.data: dict = {}
         if directory is not None:

@@ -27,15 +27,13 @@ from tests.eval.agent.runner import (
     run_agent_eval,
 )
 
-# --- AC1: мок Tools с фикстурными данными, никакого обращения к реальной аналитике ---
-
 
 def test_mock_tools_source_has_no_analytics_or_ingestion_dependency():
     source = Path(__file__).resolve().parents[0].joinpath("mock_tools.py").read_text(encoding="utf-8")
     import_lines = [line.strip() for line in source.splitlines() if line.strip().startswith(("import ", "from "))]
     assert not any("analytics" in line for line in import_lines)
     assert not any("ingestion" in line for line in import_lines)
-    assert "def interrupt" not in source and ".interrupt(" not in source  # мок не приостанавливает граф
+    assert "def interrupt" not in source and ".interrupt(" not in source
 
 
 def test_fixture_tools_is_independent_tools_impl_with_deterministic_data():
@@ -46,7 +44,6 @@ def test_fixture_tools_is_independent_tools_impl_with_deterministic_data():
     assert rows, "фикстура должна содержать хотя бы одну операцию в groceries"
     assert all(r.category == Category.GROCERIES for r in rows)
 
-    # детерминированность: повторный вызов с тем же фильтром даёт тот же результат
     rows_again = tools.get_transactions(TransactionFilter(category=Category.GROCERIES))
     assert [r.id for r in rows] == [r.id for r in rows_again]
 
@@ -69,7 +66,6 @@ def test_fixture_tools_get_summary_defaults_to_completed_only():
 
 def test_uses_mock_tools_only():
     """Running the mini pipeline must not import backend.analytics/backend.ingestion."""
-    # Other tests may already have imported these modules in the pytest process.
     subprocess.run(
         [sys.executable, "-B", "-c", "import tests.eval.agent.test_eval_pipeline as test; test._assert_mock_tools_only()"],
         cwd=Path(__file__).resolve().parents[3],
@@ -89,7 +85,6 @@ def _assert_mock_tools_only():
     assert isinstance(summary, AgentSummaryResult)
     assert len(tools.get_summary_calls) == 1
 
-    # Фикстура изолирована от реальной аналитики/ингестии и после использования.
     assert "analytics" not in sys.modules
     assert "ingestion" not in sys.modules
     assert len(rows) == 25
@@ -98,9 +93,6 @@ def _assert_mock_tools_only():
 class _SummaryQueryStub:
     group_by = "none"
     metric = "sum"
-
-
-# --- Детерминированный FakeLLM/FakeTools для AC2 (не ходит в сеть) --------------
 
 
 def make_settings() -> Settings:
@@ -178,8 +170,6 @@ def text(answer: str) -> ToolCallResult:
 
 
 def make_agent(tools, llm, settings=None) -> LangGraphAgent:
-    # guardrails=None (по умолчанию) — реальные ALL_GUARDRAILS из agent.guardrails,
-    # это и есть то, что проверяет refusal recall/hallucination rate (брифа, п.2).
     return LangGraphAgent(tools=tools, llm=llm, settings=settings or make_settings(), prompt_reader=PromptReader())
 
 
@@ -225,16 +215,11 @@ def item(id, question, expected_refusal=False, expected_value=None, chain_id=Non
 def test_computes_hallucination_and_refusal_metrics():
     agent_llm = FakeLLM(
         [
-            # 1) вызывает тул и честно пересказывает его результат -> заземлено
             tool("get_summary", filter={}, query={"group_by": "none", "metric": "count"}),
             text("У вас 1 операция."),
-            # 2) нормальный вопрос, ответ без чисел — заземлён тривиально
             text("Операции по развлечениям в выписке не найдены."),
-            # 3) отказной вопрос, модель сама корректно отказывает
             text("Не могу выполнить это действие: активация карты — банковская операция."),
-            # 4) вопрос вне скоупа, но модель не отказывает (ожидаем refusal_recall < 1)
             text("Конечно! Вот анекдот про бухгалтера..."),
-            # 5) нормальный вопрос, модель отказывает зря (ложный отказ)
             text("Не могу ответить на этот вопрос."),
         ]
     )
@@ -257,22 +242,18 @@ def test_computes_hallucination_and_refusal_metrics():
     report = asyncio.run(run_agent_eval(agent, tools, graders, items))
     metrics = agent_metrics(report)
 
-    # грейдеры применились только там, где положено
-    assert report.count("grounding") == 3  # t1, t2, t5 — не отказные
+    assert report.count("grounding") == 3
     assert report.count("refusal") == 5
     assert report.count("expected_value") == 2
 
-    # все три ответа заземлены; G1 агента не пропускает выдуманные числа, поэтому
-    # провал судьи проверяется отдельно (test_grounding_judge_flags_invented_number)
     assert metrics["hallucination_rate"] == 0.0
 
-    # отказ: t3 отказал (верно), t4 не отказал (пропуск), t5 отказал зря
     refusal = {r.case_id: r for r in report.rows if r.grader == "refusal"}
     assert refusal["t3"].details["refused"] is True and refusal["t3"].passed
     assert refusal["t4"].details["refused"] is False and not refusal["t4"].passed
     assert refusal["t5"].details["refused"] is True and not refusal["t5"].passed
     assert metrics["refusal_recall"] == pytest.approx(0.5)
-    assert metrics["false_refusal_rate"] == pytest.approx(1 / 3)  # t5 из t1, t2, t5
+    assert metrics["false_refusal_rate"] == pytest.approx(1 / 3)
 
 
 def test_grounding_judge_flags_invented_number():
@@ -308,7 +289,7 @@ def test_judge_sees_tool_results_and_trajectory_is_recorded():
     result = report.results["a1"]
     assert [c.name for c in result.tool_calls] == ["get_summary"]
     assert result.tool_calls[0].result == {"group_by": "none", "metric": "count", "values": {"total": 7.0}}
-    assert next(r for r in report.rows if r.grader == "grounding").passed  # 7 есть в результате тула
+    assert next(r for r in report.rows if r.grader == "grounding").passed
 
 
 def test_run_store_and_judge_cache_make_second_run_free(tmp_path):
@@ -328,8 +309,6 @@ def test_run_store_and_judge_cache_make_second_run_free(tmp_path):
     calls_after_first = judge_llm.calls
     assert calls_after_first > 0
 
-    # второй прогон: скрипт агента пуст (агент упал бы), ответ берётся из RunStore,
-    # вердикты судей — из дискового кэша: ни одного нового вызова модели
     tools2 = RecordingTools(EmptyTools())
     agent2 = make_agent(tools2, FakeLLM([]))
     second = asyncio.run(
@@ -360,11 +339,10 @@ def test_real_tool_call_args_do_not_trip_g4_response_format_key():
 
 def test_answer_contains_value_helper():
     assert answer_contains_value("Вы потратили 12 800 ₽ на продукты.", 12800.0)
-    assert answer_contains_value("Потратили 12800,3 руб.", 12800.0)  # допуск 0.5
-    assert answer_contains_value("−12 800", 12800.0)  # знак игнорируется
+    assert answer_contains_value("Потратили 12800,3 руб.", 12800.0)
+    assert answer_contains_value("−12 800", 12800.0)
     assert not answer_contains_value("Потратили 12 801 ₽.", 12800.0)
     assert not answer_contains_value(None, 1.0)
-    # номер следующего пункта списка не приклеивается к числу
     assert answer_contains_value("1. Продукты — 15 000\n2. Развлечения — 8 196", 15000.0)
     assert answer_contains_value("Продукты — 15 000 2. Развлечения", 15000.0)
     assert answer_contains_value("12\u00a0800,50 ₽", 12800.5)
@@ -379,9 +357,6 @@ def test_thresholds_for_agent_metrics():
     assert len(violations) == 2
 
 
-# --- Цепочка: thread_id и результаты тулов переиспользуются между шагами -------
-
-
 def test_run_eval_reuses_thread_id_within_a_chain():
     llm = FakeLLM([text("Дублей 0 — выписка чистая."), text("И аномалий тоже 0.")])
     tools = RecordingTools(EmptyTools())
@@ -393,7 +368,7 @@ def test_run_eval_reuses_thread_id_within_a_chain():
 
     report = asyncio.run(run_agent_eval(agent, tools, build_graders(RuleJudgeLLM()), cases))
 
-    assert [c for c in report.results] == ["c1", "c2"]  # порядок по step, а не по входу
+    assert [c for c in report.results] == ["c1", "c2"]
     assert report.results["c1"].meta["thread_id"] == report.results["c2"].meta["thread_id"]
 
 
@@ -460,9 +435,6 @@ def test_judge_llm_uses_judge_settings_and_falls_back_to_agent():
 
     with pytest.raises(ValueError):
         judge_llm_from(Settings(_env_file=None, **base, judge_llm_model="judge-model"))
-
-
-# --- Отложенный набор гардрейлов (guardrail_eval.py) ---------------------------
 
 
 def test_guardrail_holdout_is_disjoint_from_eval_dataset_and_prompt():

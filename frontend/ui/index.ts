@@ -24,8 +24,6 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   return el as T;
 }
 
-// Пользователю — короткое сообщение без внутренних деталей (пути API, коды ответа),
-// сама ошибка — в консоль браузера, чтобы её можно было разобрать.
 function reportError(message: string, error: unknown): string {
   console.error(message, error);
   return message;
@@ -124,8 +122,6 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     void askQuestion(chatInput.value.trim());
   });
 
-  // Enter отправляет вопрос, Shift+Enter — перенос строки (как в обычных чатах);
-  // textarea сама по себе не отправляет форму по Enter, это нужно руками.
   chatInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -218,10 +214,6 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     syncChatPanelHeight();
   }
 
-  // Чат по умолчанию свёрнут в зелёную квадратную кнопку-вопрос в углу
-  // колонки; разворачивается по клику (ширина колонки и панели анимируются
-  // через CSS), сворачивается обратно при каждой новой выписке или по клику
-  // на палочку-коллапс в шапке чата.
   chatToggle.addEventListener("click", () => {
     setChatOpen(true);
   });
@@ -238,21 +230,6 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     syncChatPanelHeight();
   }
 
-  // Чат — sticky-колонка рядом с .dashboard-main, но должен быть вровень с
-  // верхним рядом (Категории/Динамика): на desktop сдвигаем .chat-panel вниз
-  // отступом до уровня .chart-grid (шапка с суммами и кнопкой теперь стоит над
-  // сеткой, так что обычно отступ нулевой, но считаем его честно) и подгоняем
-  // высоту так, чтобы отступ от нижнего края вьюпорта (на момент открытия,
-  // без скролла) был таким же, как зазор между колонками дашборда
-  // (.dashboard-layout gap — тот же, что между Помощником и Динамикой).
-  // Высота фиксируется в этот момент и дальше не пересчитывается при
-  // скролле — только при открытии/закрытии, новой выписке и ресайзе окна.
-  // В свёрнутом состоянии (кнопка) высоту не растягиваем — только сдвиг вниз.
-  // На узких экранах .chat-panel переходит в обычный поток (CSS), не трогаем.
-  // Измеряем отступ сверху временно вернув панель в обычный поток
-  // (position: static) — иначе при прокрутке вниз sticky уже "прилип" к верху
-  // вьюпорта и его getBoundingClientRect() даёт текущую прилипшую позицию, а
-  // не естественную в потоке документа, из-за чего отступ считается неверно.
   function syncChatPanelHeight(): void {
     const chartGrid = document.querySelector<HTMLElement>(".chart-grid");
     const panel = document.querySelector<HTMLElement>(".chat-panel");
@@ -273,13 +250,6 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       return;
     }
 
-    // Высота должна зависеть от отступа сверху "как если бы страница не была
-    // проскролена", а не от текущей (возможно, уже прилипшей к top: 18px)
-    // позиции панели — иначе при открытии после прокрутки вниз высота
-    // получается многократно больше нужной. .chart-grid не sticky, поэтому
-    // его текущий rect.top + scrollY — величина, не зависящая от прокрутки
-    // (абсолютное положение в документе), а natural top панели всегда равен
-    // natural top .chart-grid (см. marginTop выше).
     const naturalTop = chartGrid.getBoundingClientRect().top + window.scrollY;
     const gap = dashboardLayout ? parseFloat(getComputedStyle(dashboardLayout).columnGap) || 18 : 18;
     panel.style.height = `${Math.max(0, window.innerHeight - naturalTop - gap)}px`;
@@ -302,16 +272,10 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     fitSummaryFont();
   }
 
-  // Обе суммы (доходы / расходы) показываются в одну строку стандартным размером
-  // шрифта (--summary-size в style.css). Если вместе с разделителем они в строку не
-  // помещаются (крупные или мультивалютные выписки), уменьшаем шрифт обеих сумм
-  // одинаково (--summary-fit), пока строка не влезет целиком — не переносим, не
-  // сжимаем и не обрезаем: с финансовой цифрой лучше помельче, но целиком, со знаком
-  // валюты.
   function fitSummaryFont(): void {
     const row = document.querySelector<HTMLElement>(".summary-row");
     const figure = document.getElementById("income-total");
-    if (!row || !figure || row.clientWidth === 0) return; // дашборд скрыт — мерить нечего
+    if (!row || !figure || row.clientWidth === 0) return;
 
     const apply = (value: string | null): void => {
       if (value === null) row.style.removeProperty("--summary-fit");
@@ -321,8 +285,6 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     apply(null);
     if (row.scrollWidth <= row.clientWidth) return;
 
-    // Ширина текста почти линейна по размеру шрифта: одним пропорциональным шагом
-    // попадаем рядом с ответом, затем добираем до точного.
     let size = Math.floor(parseFloat(getComputedStyle(figure).fontSize) * (row.clientWidth / row.scrollWidth));
     const minSize = 12;
     apply(`${size}px`);
@@ -332,9 +294,6 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     }
   }
 
-  // Доступная ширина строки меняется не только при ресайзе окна (полоса прокрутки
-  // после отрисовки таблицы, открытие панели чата, подгрузка шрифта) — поэтому
-  // следим за самим блоком, а не только за window.resize.
   const summaryBlock = document.querySelector(".summary-highlights");
   if (summaryBlock) new ResizeObserver(fitSummaryFont).observe(summaryBlock);
   window.addEventListener("resize", () => {
@@ -444,14 +403,6 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       .join("");
   }
 
-  // --- Фильтры таблицы операций ---------------------------------------- //
-  // Выпадающие окна из заголовков столбцов (а не отдельная панель над
-  // таблицей): категория/статус — чеклист с опцией "выбрать всё" по
-  // умолчанию, дата/сумма — диапазон с явными Применить/Сбросить (не
-  // фильтруем на каждое нажатие клавиши). thead/попапы статичны в разметке
-  // (не перерисовываются), перерисовывается только tbody — иначе открытые
-  // попапы и состояние чекбоксов терялись бы на каждое изменение фильтра.
-
   const ALL_STATUSES = ["completed", "pending", "failed", "reversed"];
   let allCategories: string[] = [];
   let selectedCategories = new Set<string>();
@@ -480,13 +431,6 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     setFilterActive("category", false);
   }
 
-  // Попап чеклиста (особенно категория — список зависит от данных выписки)
-  // позиционируется absolute внутри .filterable-th и может оказаться выше
-  // панели, если в таблице 0 строк (например, всё отфильтровано) — тогда
-  // panel.height ~= высоте шапки + 1 строки "не найдено", меньше попапа.
-  // Меряем реальную отрисованную высоту самого высокого чеклиста (а не
-  // захардкоженное число — список категорий у разных выписок разный) и
-  // задаём .transactions-panel этот min-height с небольшим запасом.
   function ensureTransactionsPanelFitsFilters(): void {
     const panel = document.querySelector<HTMLElement>(".transactions-panel");
     if (!panel) return;
@@ -622,12 +566,6 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     });
   }
 
-  // Попап — не внутри <th> (table-scroll обрезал бы его своим overflow-x:auto,
-  // см. ensureTransactionsPanelFitsFilters выше), а сосед .table-scroll внутри
-  // .transactions-panel (position:relative). Поэтому top/left считаем сами —
-  // но только один раз при открытии: раз якорь (.transactions-panel) обычный
-  // блок в потоке страницы, а не position:fixed, абсолютный попап и так едет
-  // вместе со страницей при скролле без пересчёта на каждый кадр.
   const filterTriggers = Array.from(document.querySelectorAll<HTMLButtonElement>(".th-filter-trigger"));
   const filterPopovers = new Map<string, HTMLElement>();
   for (const popover of Array.from(document.querySelectorAll<HTMLElement>(".th-filter-popover"))) {
@@ -678,11 +616,8 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     const message = document.createElement("div");
     message.className = `msg ${kind}`;
     const content = document.createElement("div");
-    // Пользователь уже видит свой вопрос в своём же пузыре чуть выше — дублировать
-    // его в ответе не нужно (ответ рендерим как markdown, вопрос — как обычный текст).
     if (kind === "answer") {
       content.innerHTML = renderMarkdown(text);
-      // Широкая таблица прокручивается внутри сообщения, а не вместе со всей перепиской.
       content.querySelectorAll("table").forEach((table) => {
         const scroll = document.createElement("div");
         scroll.className = "table-scroll";
@@ -731,8 +666,6 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       chatStatus.textContent = "";
     } catch (error) {
       pending.remove();
-      // Вопрос оборван сменой выписки (Gateway.clearStatement) — он больше не
-      // относится к текущему экрану: не показываем по нему ошибку.
       if (isAbortError(error)) {
         chatStatus.textContent = "";
         return;

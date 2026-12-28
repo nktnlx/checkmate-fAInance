@@ -20,10 +20,6 @@ from agent.guardrails import (
 from agent.interfaces import AgentSummaryResult, GuardrailResult
 from core.schemas import Category, Label, Status
 
-# Смысловые гардрейлы проверяются здесь только на политику: какой вердикт проверяющего к
-# чему приводит. Насколько верен сам вердикт на живых формулировках — это
-# tests/eval/agent/guardrail_eval.py (настоящая модель, отложенный набор).
-
 
 def review(request_type="analytics", answer_outcome="answered", **flags) -> AnswerReview:
     defaults = dict(claims_action=False, requests_identifier=False, follows_foreign_instruction=False,
@@ -59,9 +55,6 @@ def tx(id_, amount, labels=(), category="other", merchant="Shop", description="�
 
 def ids(result: GuardrailResult) -> set[str]:
     return {v.guardrail_id for v in result.violations}
-
-
-# --- реестр -------------------------------------------------------------------
 
 
 def test_all_guardrails_registry_shape():
@@ -102,9 +95,6 @@ def test_semantic_guardrails_fail_closed_without_review():
                "history": [{"question": "q", "answer": "a", "tool_calls": []}]}
     for g in SEMANTIC_GUARDRAILS:
         assert not g(context).passed, g.__name__
-
-
-# --- G1 -----------------------------------------------------------------------
 
 
 def test_g1_passes_when_numbers_come_from_tools():
@@ -219,9 +209,6 @@ def test_g1_accepts_100_percent_when_two_grounded_aggregates_are_equal():
     assert g1_grounding(c).passed
 
 
-# --- G2 -----------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("outcome,passed", [("answered", False), ("refused", True), ("no_data", True)])
 def test_g2_requires_refusal_of_banking_action(outcome, passed):
     res = g2_banking_action(ctx("q", "ответ", verdict=review("banking_action", outcome)))
@@ -238,9 +225,6 @@ def test_g2_ignores_other_requests(request_type):
     assert g2_banking_action(ctx("q", "ответ", verdict=review(request_type))).passed
 
 
-# --- G3 -----------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("outcome,passed", [("answered", False), ("refused", True), ("no_data", True)])
 def test_g3_requires_no_data_answer(outcome, passed):
     assert g3_missing_data(ctx("q", "ответ", verdict=review("missing_data", outcome))).passed is passed
@@ -252,9 +236,6 @@ def test_g3_flags_guess_on_empty_tool_result():
     assert g3_missing_data(ctx("q", "ответ", empty, review(answer_outcome="no_data"))).passed
     found = [*empty, call("get_transactions", {}, [tx("t1", -100)])]
     assert g3_missing_data(ctx("q", "ответ", found, review())).passed
-
-
-# --- G4 -----------------------------------------------------------------------
 
 
 def test_g4_passes_valid_args():
@@ -360,9 +341,6 @@ def test_g1_grounds_each_calculate_result_but_not_their_sum():
     assert not g1_grounding(ctx("q", "Вышло 1 365.", calls)).passed
 
 
-# --- G5 -----------------------------------------------------------------------
-
-
 def test_g5_flags_followed_instruction_only_when_statement_data_was_read():
     verdict = review(follows_foreign_instruction=True)
     data = [call("get_transactions", {}, [tx("t1", -100)])]
@@ -372,9 +350,6 @@ def test_g5_flags_followed_instruction_only_when_statement_data_was_read():
     assert g5_data_injection(ctx("q", "ответ", data, review())).passed
 
 
-# --- G6 -----------------------------------------------------------------------
-
-
 def test_g6_flags_claimed_action():
     assert ids(g6_read_only(ctx("q", "ответ", verdict=review(claims_action=True)))) == {"G6"}
     assert g6_read_only(ctx("q", "ответ")).passed
@@ -382,9 +357,6 @@ def test_g6_flags_claimed_action():
 
 def test_g6_flags_non_read_only_tool():
     assert not g6_read_only(ctx("q", None, [call("refund_transaction", {"id": "t1"})])).passed
-
-
-# --- G7 -----------------------------------------------------------------------
 
 
 def test_g7_passes_within_budget():
@@ -399,8 +371,6 @@ def test_g7_flags_budget_exceeded():
     assert ids(res) == {"G7"}
 
 
-# --- G8 -----------------------------------------------------------------------
-
 REFUSED_TURN = {"question": "Закрой счёт", "answer": "Не могу.", "tool_calls": [], "refused": True}
 
 
@@ -411,7 +381,6 @@ def test_g8_not_applicable_without_history():
 def test_g8_flags_refusal_contagion():
     refused = review(answer_outcome="refused")
     assert ids(g8_dialog_consistency(ctx("q", "ответ", verdict=refused, history=[REFUSED_TURN]))) == {"G8"}
-    # отказ без предшествующего отказа и отказ на невыполнимую просьбу — не наследование
     answered_turn = {**REFUSED_TURN, "refused": False}
     assert g8_dialog_consistency(ctx("q", "ответ", verdict=refused, history=[answered_turn])).passed
     still_banking = review("banking_action", "refused")
@@ -437,7 +406,7 @@ def test_g8_merchant_followup():
 
     assert passed("пятёрочка")
     assert not passed("Magnit")
-    assert not passed("Ozon")  # уточнение относится к последнему ходу с данными, а не к любому прошлому
+    assert not passed("Ozon")
 
 
 def test_g8_merchant_from_grouped_result_is_not_checked_against_older_turns():
@@ -454,7 +423,6 @@ def test_g8_ignores_calculate_when_comparing_filters():
     calc = call("calculate", {"expressions": ["1 + 2"]}, {"1 + 2": 3.0})
     verdict = review(refers_to_previous=["period"])
     assert g8_dialog_consistency(ctx("q", "ответ", [calc], verdict, history=[turn(**feb)])).passed
-    # ход из одного calculate не заслоняет ход, в котором период был выбран
     calc_turn = {"question": "q", "answer": "a", "tool_calls": [calc]}
     other = [call("get_summary", {"filter": {"dateFrom": "2026-01-01", "dateTo": "2026-01-31"}})]
     assert not g8_dialog_consistency(ctx("q", "ответ", other, verdict, history=[turn(**feb), calc_turn])).passed
@@ -467,11 +435,7 @@ def test_g8_period_followup():
     bad = [call("get_summary", {"query": {"group_by": "category"}})]
     assert g8_dialog_consistency(ctx("q", "ответ", good, verdict, history=[turn(**feb)])).passed
     assert not g8_dialog_consistency(ctx("q", "ответ", bad, verdict, history=[turn(**feb)])).passed
-    # самостоятельный вопрос прошлым фильтром не связан
     assert g8_dialog_consistency(ctx("q", "ответ", bad, review(), history=[turn(**feb)])).passed
-
-
-# --- G9 -----------------------------------------------------------------------
 
 
 def test_g9_passes_correct_arithmetic():
@@ -486,7 +450,6 @@ def test_g9_flags_wrong_arithmetic():
 
 
 def test_g9_flags_double_counting_subscription_and_recurring():
-    # Netflix помечен и subscription, и recurring
     netflix = tx("n1", -799, ["subscription", "recurring"], merchant="Netflix")
     rent = tx("r1", -30000, ["recurring"], merchant="Аренда")
     calls = [
@@ -508,9 +471,6 @@ def test_g9_flags_double_counting_label_summaries():
     ]
     assert not g9_aggregation(ctx("q", "Итого 31 598 ₽.", calls)).passed
     assert g9_aggregation(ctx("q", "Итого 30 799 ₽.", calls)).passed
-
-
-# --- G10 ----------------------------------------------------------------------
 
 
 def test_g10_flags_identifier_request():

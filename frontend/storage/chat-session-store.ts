@@ -4,10 +4,6 @@ const THREAD_ID_KEY = "checkmate.chat.threadId";
 const MESSAGES_KEY = "checkmate.chat.messages";
 const LAST_ACTIVITY_KEY = "checkmate.chat.lastActivity";
 
-// Один источник истины на "жива ли ещё сессия чата" для threadId (HttpGateway)
-// и видимого лога (ui/index.ts) — общая метка последней активности, не две
-// раздельные проверки в разных модулях, которые могли бы разойтись (например,
-// threadId уже считается протухшим, а лог ещё показывается как актуальный).
 export class ChatSessionStore {
   constructor(
     private readonly store: KeyValueStore,

@@ -65,7 +65,7 @@ def _group_key(row: Transaction, group_by: str) -> str | None:
     if group_by == "merchant":
         return row.merchant or "unknown"
     if group_by == "label":
-        return None  # обрабатывается отдельно — у строки может быть несколько меток
+        return None
     return "total"
 
 

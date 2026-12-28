@@ -10,8 +10,6 @@ from core.settings import Settings
 
 
 def _settings() -> Settings:
-    # llm_requests_per_minute высокий — тесты не должны реально ждать
-    # rate-limiter (InMemoryRateLimiter — настоящий, не мокается).
     return Settings(
         llm_base_url="http://example.invalid/v1",
         llm_api_key="test-key",
@@ -52,9 +50,6 @@ def _llm_with_mocked_structured_output(outcome: dict) -> tuple[OpenAiCompatibleL
     """Mock the with_structured_output factory itself, since it returns a fresh runnable on every call."""
     llm = OpenAiCompatibleLLM(_settings())
     structured_ainvoke = AsyncMock(return_value=outcome)
-    # with_structured_output сам по себе синхронный (возвращает runnable, не
-    # корутину) — MagicMock, не AsyncMock, иначе вызов вернёт корутину вместо
-    # объекта с .ainvoke.
     factory = MagicMock(side_effect=lambda *a, **k: _StructuredRunnable(structured_ainvoke))
     llm._model = _FakeChatModel(with_structured_output=factory)
     return llm, factory
@@ -63,7 +58,6 @@ def _llm_with_mocked_structured_output(outcome: dict) -> tuple[OpenAiCompatibleL
 def _llm_with_mocked_bind_tools(ai_message: AIMessage) -> tuple[OpenAiCompatibleLLM, AsyncMock]:
     """Mock the bind_tools factory the same way as with_structured_output, and capture its tools/tool_choice args."""
     bound_ainvoke = AsyncMock(return_value=ai_message)
-    # bind_tools тоже синхронный, не корутина — та же причина, что и выше.
     bind_tools_mock = MagicMock(side_effect=lambda *a, **k: _StructuredRunnable(bound_ainvoke))
     llm = OpenAiCompatibleLLM(_settings())
     llm._model = _FakeChatModel(bind_tools=bind_tools_mock)
@@ -168,9 +162,6 @@ def test_complete_with_tools_raises_on_malformed_arguments():
     assert exc_info.value.raw_arguments == "{не валидный json"
 
 
-# --- Ретраи (llm_max_retries) --------------------------------------------------
-
-
 class _FlakyProvider:
     """A local OpenAI-compatible server returning 500 for the first `failures` requests, then a normal response."""
 
@@ -239,7 +230,7 @@ def test_llm_retries_transient_provider_errors():
         provider.close()
 
     assert answer == "ok"
-    assert provider.requests == 3  # две неудачи + успешная попытка
+    assert provider.requests == 3
 
 
 def test_llm_gives_up_after_max_retries():
@@ -253,7 +244,7 @@ def test_llm_gives_up_after_max_retries():
     finally:
         provider.close()
 
-    assert provider.requests == 2  # первая попытка + один повтор
+    assert provider.requests == 2
 
 
 def test_off_schema_reply_from_provider_raises_structured_output_error():

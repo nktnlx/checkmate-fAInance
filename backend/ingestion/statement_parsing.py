@@ -204,7 +204,6 @@ def pdf_page_rows(page, layout: PdfLayout) -> list[Row]:
         if not (35 <= word["x0"] < 70 and DATE.fullmatch(word["text"])):
             continue
         if y <= first_header + 8:
-            # T-Bank can continue the previous card's rows with no heading on this part of the page.
             if layout is not TBANK:
                 continue
             posting = column(words, (127, 210), y - 3, y + 6)

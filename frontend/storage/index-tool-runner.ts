@@ -38,9 +38,6 @@ function promisifyTransaction(transaction: IDBTransaction): Promise<void> {
 export function matchesFilter(transaction: Transaction, filter: TransactionFilter): boolean {
   if (filter.label && !transaction.labels.includes(filter.label)) return false;
   if (filter.category && transaction.category !== filter.category) return false;
-  // statuses (multi-value) перекрывает одиночный status, если задан — по
-  // контракту агента (backend/agent/interfaces.py) это два альтернативных
-  // способа задать один и тот же фильтр, не два независимых условия.
   if (filter.statuses && filter.statuses.length > 0) {
     if (!filter.statuses.includes(transaction.status)) return false;
   } else if (filter.status && transaction.status !== filter.status) {
@@ -71,11 +68,6 @@ export function sortAndLimit(rows: Transaction[], filter: TransactionFilter): Tr
       return av < bv ? -dir : dir;
     });
   }
-  // filter.limit !== undefined истинно и для null (бэкенд всегда шлёт все поля
-  // TransactionFilter явно, неустановленные — как null, не отсутствующий ключ):
-  // result.slice(0, null) в JS трактует null как 0 — весь результат обрезался
-  // в пустой массив на КАЖДОМ get_transactions без явного limit. != null ловит
-  // и undefined, и null.
   if (filter.limit != null) {
     result = result.slice(0, filter.limit);
   }
@@ -95,10 +87,6 @@ export class IndexToolRunner implements ToolRunner {
       case "get_summary":
         return await this.getSummary(filter);
       case "get_summary_query": {
-        // Отдельное имя тула от дашбордового "get_summary" (см.
-        // backend/analytics/index_analytics.py) — агентский запрос с
-        // group_by/metric, args нестандартно вложены ({filter, query}), а не
-        // плоский TransactionFilter, как у остальных тулов.
         const nestedFilter = (args.filter as TransactionFilter | undefined) ?? {};
         const query = (args.query as SummaryQuery | undefined) ?? { group_by: "none", metric: "sum" };
         return await this.getSummaryQuery(nestedFilter, query);
@@ -113,7 +101,6 @@ export class IndexToolRunner implements ToolRunner {
     const tx = db.transaction(STORE_NAME, "readwrite");
     const store = tx.objectStore(STORE_NAME);
 
-    // Новый импорт заменяет предыдущую выписку целиком, а не дополняет её.
     store.clear();
     for (const transaction of transactions) {
       store.put(transaction);
@@ -128,9 +115,6 @@ export class IndexToolRunner implements ToolRunner {
     const tx = db.transaction(STORE_NAME, "readonly");
     const store = tx.objectStore(STORE_NAME);
 
-    // Метка — единственное проиндексированное поле, поэтому при её наличии в
-    // фильтре сужаем выборку индексом; остальные условия (категория, период)
-    // дешёво проверяются уже на небольшом результате.
     const candidates = filter.label
       ? await promisifyRequest<Transaction[]>(store.index(LABELS_INDEX).getAll(filter.label))
       : await promisifyRequest<Transaction[]>(store.getAll());
@@ -143,9 +127,6 @@ export class IndexToolRunner implements ToolRunner {
     const byCategory: Record<string, number> = {};
     const byMonth: Record<string, number> = {};
 
-    // Без явного статуса в фильтре в сумму идут только проведённые операции —
-    // отклонённые/отменённые/висящие деньги со счёта не списывают и не должны
-    // искажать траты.
     const effectiveFilter: TransactionFilter = filter.status ? filter : { ...filter, status: "completed" };
 
     for (const transaction of await this.getFilteredTransactions(effectiveFilter)) {
@@ -159,8 +140,6 @@ export class IndexToolRunner implements ToolRunner {
   }
 
   private async getSummaryQuery(filter: TransactionFilter, query: SummaryQuery): Promise<ToolResult> {
-    // Тот же дефолт на completed, что и у дашбордового getSummary (см. его
-    // комментарий выше) — если статус не задан явно (ни status, ни statuses).
     const effectiveFilter: TransactionFilter =
       filter.status || filter.statuses ? filter : { ...filter, status: "completed" };
 

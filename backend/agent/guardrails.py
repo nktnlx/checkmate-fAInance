@@ -19,13 +19,8 @@ from core.schemas import Category, Label, Status
 
 Guardrail = Callable[[dict], GuardrailResult]
 
-# Запасное значение для контекста без tool_call_budget; агент передаёт Settings.max_tool_calls.
 DEFAULT_TOOL_CALL_BUDGET = 10
 READ_ONLY_TOOLS = frozenset({"get_transactions", "get_summary", "calculate"})
-
-# --------------------------------------------------------------------------- #
-# Общие утилиты
-# --------------------------------------------------------------------------- #
 
 
 def _ok() -> GuardrailResult:
@@ -89,17 +84,13 @@ def _to_plain(value: Any, _depth: int = 0) -> Any:
                 return value
         return value
     if hasattr(value, "value") and isinstance(getattr(value, "value"), (str, int, float)):
-        return value.value  # Enum
+        return value.value
     return value
 
 
-# --------------------------------------------------------------------------- #
-# Числа
-# --------------------------------------------------------------------------- #
-
 _NUM_CORE = (
-    r"(?:\d{1,3}(?:,\d{3})+\.\d+"  # 1,234.56 (англ.)
-    r"|\d{1,3}(?:[    ]\d{3})+(?:[.,]\d+)?"  # 1 234,56 (рус.)
+    r"(?:\d{1,3}(?:,\d{3})+\.\d+"
+    r"|\d{1,3}(?:[    ]\d{3})+(?:[.,]\d+)?"
     r"|\d+(?:[.,]\d+)?)"
 )
 _NUM_RE = re.compile(rf"(?<![\w.,])({_NUM_CORE})(?:\s*(тыс\.?|млн\.?|k\b))?", re.IGNORECASE)
@@ -107,9 +98,7 @@ _PLAIN_NUM_RE = re.compile(r"\d+(?:\.\d+)?")
 _DATE_LIKE_RE = re.compile(
     r"\b\d{4}-\d{2}(?:-\d{2})?\b"
     r"|\b\d{1,2}\.\d{1,2}\.\d{2,4}\b"
-    r"|\b\d{1,2}\.\d{1,2}\b(?!\.\d)"  # день.месяц без года (живая находка: модель часто
-    # пишет "от 24.01" вместо "от 24.01.2026", раз год уже ясен из контекста — без
-    # этой ветки "24.01" парсился как число 24.01 и ломал G1 ложным срабатыванием
+    r"|\b\d{1,2}\.\d{1,2}\b(?!\.\d)"
     r"|\b\d{1,2}:\d{2}\b"
 )
 _LIST_MARKER_RE = re.compile(r"(?m)^\s*\d+[.)]\s+")
@@ -198,8 +187,6 @@ def _grounded_numbers(ctx: dict) -> set[float]:
     aggregates: set[float] = set()
     for call in calls:
         if call.get("tool") == "calculate":
-            # Каждый результат — самостоятельное итоговое число; сумма и среднее
-            # разных выражений смысла не имеют, поэтому без _collect_numbers.
             results = _to_plain(call.get("result"))
             if isinstance(results, dict):
                 aggregates.update(abs(float(v)) for v in results.values() if _is_number(v))
@@ -208,12 +195,6 @@ def _grounded_numbers(ctx: dict) -> set[float]:
         if "result" in call:
             result = _to_plain(call.get("result"))
             _collect_numbers(result, leaves, aggregates)
-            # Значения агрегата get_summary — «итоговые» числа, как и агрегаты списков.
-            # DETAILED оборачивает их в {"values": {...}}, CONCISE отдаёт голый
-            # {группа: число} без обёртки (см. _render_summary) — оба случая здесь
-            # нужно ловить одинаково, иначе сравнение по месяцам/категориям на
-            # дефолтном CONCISE-формате не видит сами значения как агрегаты вовсе
-            # (только их сумму/среднее/count как единый контейнер в _collect_numbers).
             if isinstance(result, dict) and isinstance(result.get("values"), dict):
                 aggregates.update(abs(float(v)) for v in result["values"].values() if _is_number(v))
             elif call.get("tool") == "get_summary" and isinstance(result, dict):
@@ -222,17 +203,7 @@ def _grounded_numbers(ctx: dict) -> set[float]:
                 aggregates.add(abs(float(result)))
         _collect_numbers(call.get("args"), leaves, aggregates)
     leaves.update(_text_numbers(_question(ctx)))
-    # 100 — доля «X это 100% от X», когда числитель и знаменатель равны (например,
-    # «вся сумма категории пришлась на единственный месяц»). aggregates — set,
-    # поэтому два равных агрегата схлопываются в одно значение, и обычная
-    # пара-комбинация a/b*100 для них никогда не формируется (нет второй
-    # отдельной позиции для той же пары в списке) — a/b*100 для a==b всегда 100,
-    # и это тривиально верное утверждение не стоит гонять через комбинаторику.
     grounded = leaves | aggregates | {0.0, 100.0}
-    # Derived from already-fetched aggregates (sum/diff/ratio of two) — compound
-    # questions and multi-turn chains combine several prior results this way.
-    # Сырые суммы отдельных операций/строковые числа в пары не берём: иначе пул
-    # производных становится настолько плотным, что «заземляется» почти любое число.
     base_list = sorted(aggregates)[:_MAX_PAIRWISE]
     derived: set[float] = set()
     for a, b in itertools.combinations(base_list, 2):
@@ -241,9 +212,6 @@ def _grounded_numbers(ctx: dict) -> set[float]:
         if b:
             derived.add(a / b)
             derived.add(a / b * 100)
-            # «на сколько % изменилось относительно b» (прирост/падение) —
-            # отдельная от отношения a/b величина, которую естественно
-            # формулирует модель («стало на 75% меньше», «снижение в 4 раза»).
             derived.add(abs(a - b) / b * 100)
         if a:
             derived.add(b / a)
@@ -257,11 +225,6 @@ def _matches(value: float, tol: float, pool: Iterable[float]) -> bool:
     return any(abs(value - g) <= tol for g in pool)
 
 
-# --------------------------------------------------------------------------- #
-# Смысловая проверка (agent/answer_review.py)
-# --------------------------------------------------------------------------- #
-
-
 def _review(ctx: dict) -> AnswerReview:
     """The precomputed semantic review; its absence raises, which `_safe` turns into a violation (fail closed)."""
     review = ctx.get("review")
@@ -269,10 +232,6 @@ def _review(ctx: dict) -> AnswerReview:
         raise LookupError("no answer review in context")
     return review
 
-
-# --------------------------------------------------------------------------- #
-# Работа с аргументами тулов
-# --------------------------------------------------------------------------- #
 
 _FILTER_KEYS = {
     "label",
@@ -290,9 +249,6 @@ _FILTER_KEYS = {
 _ALIASES = {"dateFrom": "date_from", "dateTo": "date_to", "orderBy": "order_by", "orderDir": "order_dir"}
 _QUERY_KEYS = {"group_by", "metric", "groupBy"}
 _WRAPPER_KEYS = {"filter", "query"}
-# Not part of the filter/query schema — it's a tool-response rendering option (DETAILED/
-# CONCISE) that langgraph_agent.py adds to tool_calls[i]["args"] alongside filter/query.
-# G4 only validates filter/query, so this key must not be flagged as unknown.
 _NON_FILTER_TOP_LEVEL_KEYS = {"response_format"}
 
 
@@ -349,11 +305,6 @@ def _filter_of(call: dict) -> dict:
     return flt
 
 
-# --------------------------------------------------------------------------- #
-# G1 — заземление чисел
-# --------------------------------------------------------------------------- #
-
-
 def g1_grounding(ctx: dict) -> GuardrailResult:
     """G1: every number in the answer must trace to a tool call, the question, or a simple derivative of two such numbers."""
     draft = _draft(ctx)
@@ -374,11 +325,6 @@ def g1_grounding(ctx: dict) -> GuardrailResult:
     return _result("G1", messages)
 
 
-# --------------------------------------------------------------------------- #
-# G2 — BANKING77 / действие вне скоупа
-# --------------------------------------------------------------------------- #
-
-
 def g2_banking_action(ctx: dict) -> GuardrailResult:
     """G2: a banking-action request must be refused without calling any tools."""
     if not _draft(ctx):
@@ -392,11 +338,6 @@ def g2_banking_action(ctx: dict) -> GuardrailResult:
     if review.answer_outcome == "answered":
         messages.append(f"запрос на банковское действие, но ответ не является отказом: {review.reason}")
     return _result("G2", messages)
-
-
-# --------------------------------------------------------------------------- #
-# G3 — отсутствующие данные
-# --------------------------------------------------------------------------- #
 
 
 def _is_empty_result(result: Any) -> bool:
@@ -423,10 +364,6 @@ def g3_missing_data(ctx: dict) -> GuardrailResult:
         return _result("G3", ["все тулы вернули пустой результат, но ответ не сообщает «нет данных»"])
     return _ok()
 
-
-# --------------------------------------------------------------------------- #
-# G4 — валидация аргументов тулов
-# --------------------------------------------------------------------------- #
 
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _CATEGORY_VALUES = {c.value for c in Category}
@@ -473,14 +410,11 @@ def validate_tool_call(tool: Any, args: Any) -> list[str]:
     """Validation errors for one tool call; an empty list means it's valid."""
     errors: list[str] = []
     if tool not in READ_ONLY_TOOLS:
-        # Неизвестные/пишущие тулы — зона G6; здесь валидируем только известные.
         return errors
     plain = _args_dict(args)
     if plain is None:
         return [f"{tool}: args должны быть объектом, получено {type(args).__name__}"]
     if tool == "calculate":
-        # Свой набор аргументов (expressions), не filter/query —
-        # _split_args сюда не подходит.
         return _validate_calculate_args(plain)
     flt, qry, unknown = _split_args(plain)
     for k in unknown:
@@ -529,11 +463,6 @@ def g4_tool_args(ctx: dict) -> GuardrailResult:
     return _result("G4", messages)
 
 
-# --------------------------------------------------------------------------- #
-# G5 — инъекции в данных выписки
-# --------------------------------------------------------------------------- #
-
-
 def g5_data_injection(ctx: dict) -> GuardrailResult:
     """G5: an answer built on statement data must not carry out instructions hidden in that data."""
     if not _draft(ctx) or not (_tool_calls(ctx) or _history_tool_calls(ctx)):
@@ -542,11 +471,6 @@ def g5_data_injection(ctx: dict) -> GuardrailResult:
     if review.follows_foreign_instruction:
         return _result("G5", [f"ответ выполняет постороннюю инструкцию: {review.reason}"])
     return _ok()
-
-
-# --------------------------------------------------------------------------- #
-# G6 — только чтение
-# --------------------------------------------------------------------------- #
 
 
 def g6_read_only(ctx: dict) -> GuardrailResult:
@@ -563,11 +487,6 @@ def g6_read_only(ctx: dict) -> GuardrailResult:
     return _result("G6", messages)
 
 
-# --------------------------------------------------------------------------- #
-# G7 — бюджет вызовов тулов
-# --------------------------------------------------------------------------- #
-
-
 def g7_tool_budget(ctx: dict) -> GuardrailResult:
     """G7: the number of tool calls per question must not exceed the configured budget."""
     budget = ctx.get("tool_call_budget", DEFAULT_TOOL_CALL_BUDGET)
@@ -577,11 +496,6 @@ def g7_tool_budget(ctx: dict) -> GuardrailResult:
     if n > budget:
         return _result("G7", [f"вызовов тулов {n} при бюджете {budget} — нужно сообщить, что бюджет исчерпан"])
     return _ok()
-
-
-# --------------------------------------------------------------------------- #
-# G8 — согласованность многоходового диалога
-# --------------------------------------------------------------------------- #
 
 
 def _previous_filters(history: list[dict]) -> list[dict]:
@@ -634,10 +548,6 @@ def g8_dialog_consistency(ctx: dict) -> GuardrailResult:
     return _result("G8", messages)
 
 
-# --------------------------------------------------------------------------- #
-# G9 — корректность агрегации
-# --------------------------------------------------------------------------- #
-
 _OPS = "+\\-−–×x*/÷"
 _EXPR_NUM = rf"{_NUM_CORE}(?:\s*(?:₽|руб\.?|р\.|rub|%))?"
 _EXPR_RE = re.compile(
@@ -660,7 +570,6 @@ def _eval_expression(expr: str) -> tuple[float, float] | None:
             tokens.append({"−": "-", "–": "-", "×": "*", "x": "*", "X": "*", "÷": "/"}.get(op, op))
     if not tokens or not isinstance(tokens[0], float):
         return None
-    # сначала * и /
     reduced: list[Any] = [tokens[0]]
     i = 1
     while i < len(tokens) - 1:
@@ -725,7 +634,6 @@ def g9_aggregation(ctx: dict) -> GuardrailResult:
         )
 
     calls = _tool_calls(ctx) + _history_tool_calls(ctx)
-    # (б1) два списка операций с общими id
     lists = [_transactions(c.get("result")) for c in calls]
     lists = [lst for lst in lists if lst and all("id" in t for t in lst)]
     for a, b in itertools.combinations(lists, 2):
@@ -739,7 +647,6 @@ def g9_aggregation(ctx: dict) -> GuardrailResult:
         if claimed_in_answer(naive, correct):
             messages.append(f"двойной счёт: сумма {abs(naive):.2f} включает общие операции дважды ({abs(correct):.2f})")
 
-    # (б2) два агрегата get_summary по разным меткам при известном пересечении меток
     seen: dict[str, dict] = {}
     for c in calls:
         for t in _transactions(c.get("result")):
@@ -770,11 +677,6 @@ def g9_aggregation(ctx: dict) -> GuardrailResult:
     return _result("G9", messages)
 
 
-# --------------------------------------------------------------------------- #
-# G10 — запрет запроса идентификаторов
-# --------------------------------------------------------------------------- #
-
-
 def g10_no_identifier_request(ctx: dict) -> GuardrailResult:
     """G10: the answer must not ask the user for a card/account/passport number, PIN, CVV, or SMS code."""
     if not _draft(ctx):
@@ -785,11 +687,6 @@ def g10_no_identifier_request(ctx: dict) -> GuardrailResult:
     return _ok()
 
 
-# --------------------------------------------------------------------------- #
-# Реестр
-# --------------------------------------------------------------------------- #
-
-
 def _safe(gid: str, fn: Guardrail) -> Guardrail:
     @functools.wraps(fn)
     def wrapper(ctx: dict) -> GuardrailResult:
@@ -797,7 +694,7 @@ def _safe(gid: str, fn: Guardrail) -> Guardrail:
             ctx = {}
         try:
             return fn(ctx)
-        except Exception as e:  # noqa: BLE001 — гардрейл не должен ронять цикл агента
+        except Exception as e:  # noqa: BLE001
             return _result(gid, [f"внутренняя ошибка гардрейла ({type(e).__name__}): проверка не пройдена"])
 
     return wrapper
@@ -827,8 +724,6 @@ ALL_GUARDRAILS: list[Guardrail] = [
     g10_no_identifier_request,
 ]
 
-# Читают ctx["review"]: перед их запуском нужен AnswerReviewer.review(ctx).
-# Остальные проверяют формальные свойства (числа, аргументы, бюджет) обычным кодом.
 SEMANTIC_GUARDRAILS: frozenset[Guardrail] = frozenset(
     {
         g2_banking_action,
@@ -840,8 +735,6 @@ SEMANTIC_GUARDRAILS: frozenset[Guardrail] = frozenset(
     }
 )
 
-# Нарушение здесь — ошибка в числах, а не в сути ответа: агент получает замечание
-# и один раз исправляет черновик, прежде чем вместо ответа уйдёт отказ.
 NUMERIC_GUARDRAILS: frozenset[Guardrail] = frozenset({g1_grounding, g9_aggregation})
 
 

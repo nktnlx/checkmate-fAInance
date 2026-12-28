@@ -89,8 +89,8 @@ async def run_eval(
 
 @dataclass
 class Threshold:
-    min: float | None = None  # метрика должна быть не меньше
-    max: float | None = None  # метрика должна быть не больше
+    min: float | None = None
+    max: float | None = None
 
 
 def check_thresholds(metrics: dict[str, float | None], thresholds: dict[str, Threshold]) -> list[str]:

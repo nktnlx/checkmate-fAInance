@@ -13,18 +13,17 @@ class SummaryResult(BaseModel):
 class ChatStep(BaseModel):
     """One tool call behind an answer, shown to the user; the format per tool is in docs/conventions.md."""
 
-    tool: str  # "get_transactions" | "get_summary" | "calculate"
+    tool: str
     args: dict
     result: dict
 
 
 class ChatResult(BaseModel):
-    status: str  # "need_data" | "done"
+    status: str
     thread_id: str
     answer: str | None = None
     tool: str | None = None
     tool_args: dict | None = None
-    # None — показывать нечего (отказ, ответ не по данным); [] — ответ по данным предыдущих ответов.
     steps: list[ChatStep] | None = None
 
 
