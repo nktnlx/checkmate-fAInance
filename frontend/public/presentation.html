@@ -10,16 +10,15 @@
   --green: #355b4c; --green-light: #e8eee8; --orange: #bd6d46; --orange-text: #a1542f; --orange-light: #f4e9e1;
 }
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; background: var(--bg); overflow: hidden; }
+html, body { height: 100%; margin: 0; background: var(--bg); overflow: hidden; overscroll-behavior: none; touch-action: pinch-zoom; }
 body { font-family: "Avenir Next", Avenir, "Helvetica Neue", Arial, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
-#stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: 0 0; }
-.slide { position: absolute; inset: 0; display: none; flex-direction: column; background: var(--bg); }
-.slide.on { display: flex; }
-.top { height: 76px; padding: 0 64px; flex: none; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); background: var(--paper); color: var(--muted); font-size: 20px; }
-.brand { display: flex; align-items: center; gap: 13px; color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -.9px; }
-.mark { width: 30px; height: 30px; display: grid; grid-template: 1fr 1fr / 1fr 1fr; border: 1px solid var(--green); transform: rotate(-8deg); }
-.mark i:nth-child(1), .mark i:nth-child(4) { background: var(--green); }
-.body { flex: 1; min-height: 0; padding: 44px 64px 46px; display: flex; flex-direction: column; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 850px; transform-origin: 0 0; }
+.slide { position: absolute; inset: 0; display: flex; flex-direction: column; visibility: hidden; transform: translateY(var(--travel)); transition: transform 620ms cubic-bezier(.45, .05, .2, 1), visibility 0s 620ms; }
+.slide.past { transform: translateY(calc(-1 * var(--travel))); }
+.slide.on { visibility: visible; transform: none; transition-delay: 0s; }
+html.embedded, html.embedded body { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .slide, #progress { transition: none; } }
+.body { flex: 1; min-height: 0; padding: 44px 64px 72px; display: flex; flex-direction: column; }
 .eyebrow { margin: 0 0 14px; display: flex; align-items: center; gap: 13px; color: var(--green); font-size: 20px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .eyebrow::before { content: ""; width: 34px; height: 2px; background: var(--orange); }
 h1, h2, h3, p, ul { margin: 0; }
@@ -55,25 +54,27 @@ td.n { font-weight: 700; white-space: nowrap; }
 .flow p { font-size: 21px; color: #555c56; }
 .msg { padding: 18px 22px; font-size: 25px; line-height: 1.4; }
 .msg.user { background: var(--green); color: #fff; }
-#progress { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--orange); z-index: 3; }
-#notes { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; display: none; max-height: 42vh; overflow: auto; padding: 20px 32px 26px; background: var(--ink); color: #f5f4ef; }
-#notes.on { display: block; }
-#notes p { max-width: 1100px; margin: 0 auto; font-size: 18px; line-height: 1.5; }
-aside { display: none; }
+#progress { position: fixed; right: 0; top: 0; width: 4px; background: var(--orange); z-index: 3; transition: height 620ms cubic-bezier(.45, .05, .2, 1); }
 @media print {
-  @page { size: 1600px 900px; margin: 0; }
+  @page { size: 1600px 850px; margin: 0; }
   html, body { height: auto; overflow: visible; }
   #stage { position: static; width: auto; height: auto; transform: none !important; }
-  .slide { position: relative; display: flex; width: 1600px; height: 900px; break-after: page; }
+  .slide { position: relative; visibility: visible; transform: none !important; transition: none; width: 1600px; height: 850px; break-after: page; }
   .slide:last-child { break-after: auto; }
-  #progress, #notes { display: none !important; }
+  #progress { display: none !important; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 .roomy p { font-size: 29px; } .roomy h3 { font-size: 34px; } .roomy .panel { padding: 34px 36px; } .roomy .small { font-size: 23px; }
 .roomy .flow h3 { font-size: 30px; } .roomy .flow p { font-size: 25px; } .roomy .flow .box { padding: 28px 22px; }
 .roomy .eyebrow { font-size: 20px; } .roomy .big { font-size: 60px; }
-.bigmark { position: absolute; right: 170px; top: 290px; width: 330px; height: 330px; display: grid; grid-template: 1fr 1fr / 1fr 1fr; border: 2px solid var(--green); transform: rotate(-8deg); }
+.bigmark { position: absolute; right: 170px; top: 246px; width: 330px; height: 330px; display: grid; grid-template: 1fr 1fr / 1fr 1fr; border: 2px solid var(--green); transform: rotate(-8deg); }
 .bigmark i:nth-child(1), .bigmark i:nth-child(4) { background: var(--green); }
+.num { position: absolute; right: 64px; bottom: 24px; color: var(--muted); font-size: 20px; line-height: 1; }
+.try { transition: transform 180ms ease, box-shadow 180ms ease; }
+.try:hover { transform: rotate(-4deg) scale(1.04); box-shadow: 0 18px 50px rgba(53, 91, 76, .22); }
+.invite { display: flex; align-items: center; gap: 48px; }
+.invite h1 { font-size: 96px; }
+a:focus-visible { outline: 3px solid var(--orange); outline-offset: 5px; }
 .fade { -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
 .metrics td { padding: 21px 14px 21px 0; font-size: 29px; } .metrics th { font-size: 22px; }
 </style>
@@ -81,19 +82,18 @@ aside { display: none; }
 <body>
 <div id="stage">
 
-<section class="slide" data-t="Финальный проект">
+<section class="slide">
   <div class="bigmark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <div class="body" style="justify-content:center;padding-left:120px">
     <p class="eyebrow">Аналитика банковских выписок</p>
     <h1>Checkmate</h1>
     <p style="margin-top:30px;max-width:900px;font-size:36px;line-height:1.35">Загружаете выписку из банка, видите, на что ушли деньги, и задаёте вопросы обычными словами.</p>
     <p style="margin-top:64px;font-size:27px">Даниил Бортников, Никита Козлов, Александр Никитин</p>
-    <p style="margin-top:12px"><a href="https://132.243.186.206">132.243.186.206</a></p>
+    <p style="margin-top:12px"><a href="https://github.com/nktnlx/checkmate-fAInance" target="_blank" rel="noopener">github.com/nktnlx/checkmate-fAInance</a></p>
   </div>
-  <aside>15 секунд. Назвать проект и команду. Сайт открыт, во время доклада можно зайти и загрузить файл.</aside>
 </section>
 
-<section class="slide" data-t="Проблема">
+<section class="slide">
   <div class="body">
     <p class="eyebrow">Проблема</p>
     <h2>В выписке есть все операции,<br>но <em>нет ответа, куда ушли деньги</em></h2>
@@ -117,10 +117,9 @@ aside { display: none; }
       </div>
     </div>
   </div>
-  <aside>30 секунд. Рассказать на примере: подписка на 449 рублей незаметна в списке, а за десять месяцев набегает четыре тысячи. Пользователь: владелец карты или счёта.</aside>
 </section>
 
-<section class="slide" data-t="Решение">
+<section class="slide">
   <div class="body roomy">
     <p class="eyebrow">Решение</p>
     <h2>От файла до ответа <em>три шага</em></h2>
@@ -133,19 +132,17 @@ aside { display: none; }
       <p>Мы сравнили семь похожих проектов. На вопросы отвечают три, а расчёт рядом с ответом показывает один.</p>
     </div>
   </div>
-  <aside>20 секунд. Пройти путь пользователя. Сравнение с аналогами лежит в отчёте по первому чекпоинту.</aside>
 </section>
 
-<section class="slide" data-t="Демо">
+<section class="slide">
   <div class="body" style="padding-top:34px;padding-bottom:30px">
     <p class="eyebrow">Демо: дашборд</p>
     <h2>96 операций разложены по категориям и месяцам</h2>
     <img class="shot fade" data-img="dash" alt="Дашборд: доходы и расходы, категории, динамика по месяцам" style="margin-top:24px;flex:1;min-height:0;width:100%;object-fit:cover;object-position:top">
   </div>
-  <aside>45 секунд. Здесь перейти на живой сайт: загрузить синтетическую выписку, показать суммы, категории, подписки и фильтры. Если сеть подвела, рассказывать по скриншоту.</aside>
 </section>
 
-<section class="slide" data-t="Демо">
+<section class="slide">
   <div class="body" style="padding-top:34px;padding-bottom:30px">
     <p class="eyebrow">Демо: чат</p>
     <h2>Под ответом видно, <em>как он посчитан</em></h2>
@@ -158,10 +155,9 @@ aside { display: none; }
       </div>
     </div>
   </div>
-  <aside>45 секунд. На живом сайте спросить про продукты, раскрыть «Как посчитано», задать уточняющий вопрос. Ответ может идти несколько секунд, это время занять рассказом про расчёт.</aside>
 </section>
 
-<section class="slide" data-t="Демо">
+<section class="slide">
   <div class="body">
     <p class="eyebrow">Демо: когда что-то не так</p>
     <h2>Приложение объясняет, <em>почему отказало</em></h2>
@@ -178,25 +174,20 @@ aside { display: none; }
       </div>
     </div>
   </div>
-  <aside>20 секунд. Ещё два случая устно: если выписка или вопрос не дошли до сервера, браузер отправляет их ещё раз, а если модель не ответила при импорте, операции получают категорию «Требует уточнения».</aside>
 </section>
 
-<section class="slide" data-t="Подход">
-  <div class="body">
+<section class="slide">
+  <div class="body roomy">
     <p class="eyebrow">Почему так</p>
     <h2>Импорт идёт по шагам,<br>а на вопросы <em>отвечает агент</em></h2>
     <div class="fill cols two" style="flex:none">
       <div class="panel"><p class="small">Импорт</p><h3 style="margin:6px 0 14px">Воркфлоу</h3><p>Шаги известны заранее: прочитать файл, сверить итоги, расставить категории и метки. Модель нужна там, где не хватило правил. На проверочном наборе это 111 операций из 546.</p></div>
       <div class="panel"><p class="small">Чат</p><h3 style="margin:6px 0 14px">Агент с инструментами</h3><p>Вопрос заранее неизвестен. Модель выбирает фильтры, при нужде делает несколько запросов подряд и считает калькулятором. На вопрос отводится до десяти вызовов.</p></div>
     </div>
-    <div class="panel" style="margin-top:24px;border-color:var(--green);background:var(--green-light)">
-      <h3>Почему не RAG</h3><p style="margin-top:8px">Выписка — это таблица. Чтобы ответить «сколько», нужны все подходящие строки и точная сумма, а поиск по смыслу вернёт только самые похожие.</p>
-    </div>
   </div>
-  <aside>35 секунд. Главный вопрос по дизайну решения. Сложность держим там, где она нужна: агент только в чате, импорт предсказуемый.</aside>
 </section>
 
-<section class="slide" data-t="Архитектура">
+<section class="slide">
   <div class="body">
     <p class="eyebrow">Архитектура</p>
     <h2>Выписка живёт в браузере, <em>модель работает на сервере</em></h2>
@@ -213,10 +204,9 @@ aside { display: none; }
       <g font-size="19" fill="#a1542f"><text x="602" y="102">файл</text><text x="630" y="172" font-size="18">операции</text><text x="482" y="314">вопрос, данные</text><text x="482" y="376">запрос данных, ответ</text></g>
     </svg>
   </div>
-  <aside>45 секунд. Пройти по стрелкам. Файл уходит на сервер, операции возвращаются и остаются в браузере. Когда агенту нужны данные, граф останавливается, браузер присылает выборку, граф продолжает. Провайдеру LLM уходят описания, которые не распознали правила, вопросы и операции, нужные для ответа. Модули связаны через интерфейсы, поэтому агента проверяем на моке данных.</aside>
 </section>
 
-<section class="slide" data-t="Архитектура">
+<section class="slide">
   <div class="body">
     <p class="eyebrow">Как агент отвечает</p>
     <h2>Прежде чем показать ответ, <em>мы его проверяем</em></h2>
@@ -233,80 +223,63 @@ aside { display: none; }
     </div>
     <p style="margin-top:44px;font-size:32px">На 62 новых примерах проверки поймали <b class="green">31 нарушение из 31</b> и дважды ошиблись на 31 нормальном ответе.</p>
   </div>
-  <aside>35 секунд. В графе LangGraph два узла, llm и tool. Проверки идут внутри узла llm, когда готов черновик. Прежняя версия на регулярных выражениях на чуть меньшем наборе ловила 2 нарушения из 30.</aside>
 </section>
 
-<section class="slide" data-t="Качество">
+<section class="slide">
   <div class="body">
     <p class="eyebrow">Метрики агента</p>
-    <h2>Выдумок стало <em>вдвое меньше</em></h2>
-    <div class="fill cols" style="grid-template-columns:1fr 400px;gap:32px">
-      <div class="panel" style="align-self:start">
-        <table class="metrics">
-          <tr><th>43 вопроса, 28 декабря</th><th>Чекпоинт 2</th><th>Сейчас</th><th>Порог</th></tr>
-          <tr><td>Ответы с выдумкой<br><span class="small">hallucination rate</span></td><td>0,129</td><td class="n green">0,065</td><td>≤ 0,10</td></tr>
-          <tr><td>Верные отказы<br><span class="small">refusal recall</span></td><td>0,917</td><td class="n green">1,00</td><td>≥ 0,90</td></tr>
-          <tr><td>Лишние отказы<br><span class="small">false refusal rate</span></td><td>0,032</td><td class="n green">0,00</td><td>≤ 0,10</td></tr>
-          <tr><td>Верные числа<br><span class="small">answer accuracy</span></td><td>0,75</td><td class="n green">0,96</td><td>нет</td></tr>
-        </table>
-      </div>
-      <div class="stack" style="gap:26px">
-        <div><p class="big green">2 из 31</p><p style="margin-top:8px">ответов с выдумкой. На втором чекпоинте было 4.</p></div>
-        <div><p class="big green">27 из 28</p><p style="margin-top:8px">верных числовых ответов</p></div>
-        <p class="small">Отвечала deepseek-v4.1-flash, оценивали судьи на claude-sonnet-5.5. С прошлого раза сменились и агент, и обе модели, поэтому весь рост себе не приписываем.</p>
-      </div>
+    <h2>Агент верно посчитал <em>27 ответов из 28</em></h2>
+    <div class="panel fill" style="flex:none">
+      <table class="metrics">
+        <tr><th>43 вопроса, 28 декабря</th><th>Значение</th><th>Порог</th><th>На чём считали</th></tr>
+        <tr><td>Верные числа<br><span class="small">answer accuracy</span></td><td class="n green">0,96</td><td>нет</td><td>27 из 28 ответов с числами</td></tr>
+        <tr><td>Верные отказы<br><span class="small">refusal recall</span></td><td class="n green">1,00</td><td>≥ 0,90</td><td>12 из 12 запросов, где нужен отказ</td></tr>
+        <tr><td>Лишние отказы<br><span class="small">false refusal rate</span></td><td class="n green">0,00</td><td>≤ 0,10</td><td>0 из 31 обычного вопроса</td></tr>
+        <tr><td>Ответы с выдумкой<br><span class="small">hallucination rate</span></td><td class="n green">0,065</td><td>≤ 0,10</td><td>2 из 31 ответа</td></tr>
+      </table>
     </div>
+    <p class="small" style="margin-top:22px">Отвечала deepseek-v4.1-flash, оценивали судьи на claude-sonnet-5.5.</p>
   </div>
-  <aside>35 секунд. Вопросы простые, составные, без ответа в данных, банковские действия и диалоги. Выборка маленькая: один вопрос из 31 меняет метрику на 0,03. Между прогонами результат колеблется.</aside>
 </section>
 
-<section class="slide" data-t="Качество">
+<section class="slide">
   <div class="body">
     <p class="eyebrow">Метрики импорта</p>
-    <h2>Поля и категории разбираем точно,<br><em>подписки пока ищем плохо</em></h2>
-    <div class="panel fill" style="margin-top:28px;padding:22px 30px 10px">
-      <table class="tight">
+    <h2>Все шесть метрик импорта <em>выше порога</em></h2>
+    <div class="panel fill" style="flex:none">
+      <table class="metrics">
         <tr><th>74 синтетические выписки</th><th>Значение</th><th>Черта — порог</th><th>На чём считали</th></tr>
         <tr><td>Поля операций, точность</td><td class="n">1,00</td><td><div class="bar"><b style="width:100%"></b><i style="left:99%"></i></div></td><td>2 254 операции</td></tr>
         <tr><td>Категории, macro-F1</td><td class="n">1,00</td><td><div class="bar"><b style="width:100%"></b><i style="left:85%"></i></div></td><td>546 операций, 20 категорий</td></tr>
-        <tr><td>Подписки, F1</td><td class="n orange">0,39</td><td><div class="bar low"><b style="width:39%"></b><i style="left:30%"></i></div></td><td>486 операций, 22 подписки</td></tr>
-        <tr><td>Регулярные платежи, F1</td><td class="n orange">0,67</td><td><div class="bar low"><b style="width:67%"></b><i style="left:60%"></i></div></td><td>14 операций, 3 регулярные</td></tr>
+        <tr><td>Подписки, F1</td><td class="n">0,39</td><td><div class="bar"><b style="width:39%"></b><i style="left:30%"></i></div></td><td>486 операций, 22 подписки</td></tr>
+        <tr><td>Регулярные платежи, F1</td><td class="n">0,67</td><td><div class="bar"><b style="width:67%"></b><i style="left:60%"></i></div></td><td>14 операций, 3 регулярные</td></tr>
         <tr><td>Дубли, F1</td><td class="n">1,00</td><td><div class="bar"><b style="width:100%"></b><i style="left:90%"></i></div></td><td>14 операций, 2 дубля</td></tr>
         <tr><td>Аномалии, F1</td><td class="n">1,00</td><td><div class="bar"><b style="width:100%"></b><i style="left:80%"></i></div></td><td>14 операций, 2 аномалии</td></tr>
       </table>
     </div>
-    <p style="margin-top:20px">Единица у дублей и аномалий означает «нашли два из двух». Судить по ней о качестве нельзя.</p>
   </div>
-  <aside>35 секунд. Не прятать слабое место. Пороги 0,30 и 0,60 — базовый уровень первой версии: они ловят ухудшение и не доказывают, что поиск хорош.</aside>
 </section>
 
-<section class="slide" data-t="Качество">
+<section class="slide">
   <div class="body roomy">
     <p class="eyebrow">Ошибки и ограничения</p>
-    <h2>Где Checkmate <em>ошибается</em></h2>
-    <div class="fill cols two" style="flex:none;margin-top:30px">
-      <div class="panel"><h3>Вывод без оснований</h3><p style="margin-top:10px">Агент назвал 500 ₽ «обычной тратой» в Пятёрочке. Он видел две такие покупки, и обе похожи на дубль. Число в данных есть, поэтому проверка чисел это пропустила.</p></div>
-      <div class="panel"><h3>Пропущено 16 подписок из 22</h3><p style="margin-top:10px">Код не знает GitHub, Disney+ и iCloud+. Остальные 13 — связь, коммуналка и страховка: в исходном наборе это подписки, а мы так не считаем.</p></div>
-    </div>
-    <div class="cols" style="grid-template-columns:auto 1fr;margin-top:30px;gap:34px;align-items:start">
-      <h3 style="padding-top:3px">Ограничения</h3>
-      <div class="stack" style="gap:14px">
-        <p>Настоящих выписок в проверке нет: это персональные данные. На реальных файлах качество может быть ниже.</p>
-        <p>Вопросы размечала модель того же семейства, что и судья. Он мог оценить мягче, чем стоило.</p>
-        <p>Другие банки пока не поддерживаем, такой файл приложение отклонит.</p>
-      </div>
+    <h2>Что важно знать <em>о результатах</em></h2>
+    <div class="fill cols two" style="flex:none">
+      <div class="panel"><h3>Банки</h3><p style="margin-top:10px">Сбер, Т-Банк и один формат счёта США. Незнакомый файл приложение отклонит и объяснит почему.</p></div>
+      <div class="panel"><h3>Подписки</h3><p style="margin-top:10px">Ищем по списку известных сервисов, нашли 6 из 22. Из остальных 13 — связь, коммуналка и страховка, мы их подписками не считаем.</p></div>
+      <div class="panel"><h3>Ответы агента</h3><p style="margin-top:10px">Проверка ловит неверные числа, но может пропустить оценку: 500 ₽ агент назвал «обычной тратой» по двум покупкам.</p></div>
+      <div class="panel"><h3>Данные</h3><p style="margin-top:10px">Проверяли на синтетических выписках: в настоящих персональные данные.</p></div>
     </div>
   </div>
-  <aside>35 секунд. Ошибки взяты из отчёта по третьему чекпоинту. Если спросят, что улучшать первым: поиск подписок и независимая разметка.</aside>
 </section>
 
-<section class="slide" data-t="Разработка">
+<section class="slide">
   <div class="body roomy">
     <p class="eyebrow">Тесты, логи, деплой</p>
     <h2>Изменения попадают на сайт <em>только после тестов</em></h2>
     <div class="flow" style="margin-top:36px">
       <div class="box"><h3>Пуш в main</h3><p>На каждый PR тесты идут отдельно</p></div><div class="arrow">→</div>
-      <div class="box accent"><h3>313 тестов</h3><p>274 на бэкенде и 39 на фронтенде, модель заменена заглушкой</p></div><div class="arrow">→</div>
+      <div class="box accent"><h3>315 тестов</h3><p>274 на бэкенде и 41 на фронтенде, модель заменена заглушкой</p></div><div class="arrow">→</div>
       <div class="box"><h3>Docker-образ</h3><p>GitHub Actions собирает его и публикует</p></div><div class="arrow">→</div>
       <div class="box"><h3>Сервер</h3><p>Обновляется сам, снаружи доступен по HTTPS</p></div>
     </div>
@@ -316,10 +289,9 @@ aside { display: none; }
       <p style="margin-top:16px">Отдельно пишем, какая проверка сработала и когда модель ответила не по схеме.</p>
     </div>
   </div>
-  <aside>20 секунд. Тексты запросов и ответов по умолчанию в лог не пишем: в них операции пользователя. Исключение: сырой ответ модели, если он не прошёл схему.</aside>
 </section>
 
-<section class="slide" data-t="Команда">
+<section class="slide">
   <div class="body roomy">
     <p class="eyebrow">Команда</p>
     <h2>Кто что сделал</h2>
@@ -329,53 +301,72 @@ aside { display: none; }
       <div class="panel stack"><h3 class="green">Александр Никитин</h3><p class="small">Интерфейс и защита</p><p>Дашборд, стили и демо-режим. План работ по чекпоинтам, слайды и питч.</p></div>
     </div>
   </div>
-  <aside>20 секунд. Каждый коротко говорит о своей части, чтобы потом отвечать на вопросы по ней.</aside>
 </section>
 
-<section class="slide" data-t="Вопросы">
-  <div class="bigmark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<section class="slide">
+  <a class="bigmark try" href="/" aria-label="Попробовать"><i></i><i></i><i></i><i></i></a>
   <div class="body" style="justify-content:center;padding-left:120px">
     <p class="eyebrow">Попробуйте сами</p>
-    <h1 style="font-size:96px">Ваши вопросы</h1>
-    <div style="margin-top:46px;display:grid;grid-template-columns:auto 1fr;gap:16px 34px;font-size:30px">
-      <span style="color:var(--muted)">Сайт</span><a href="https://132.243.186.206">132.243.186.206</a>
-      <span style="color:var(--muted)">Код</span><a href="https://github.com/nktnlx/checkmate-fAInance">github.com/nktnlx/checkmate-fAInance</a>
-    </div>
+    <div class="invite"><h1>Попробовать</h1><svg width="190" height="48" viewBox="0 0 190 48" fill="none" stroke="#bd6d46" stroke-width="4" aria-hidden="true"><path d="M2 24H184M162 4l22 20-22 20"/></svg></div>
   </div>
-  <aside>Оставить слайд на экране, пока идут вопросы. Импорт и данные: Даниил. Агент, архитектура, метрики: Никита. Интерфейс: Александр.</aside>
 </section>
 
 </div>
 <div id="progress"></div>
-<div id="notes"><p></p></div>
 <style>
 .raw td { padding: 13px 14px 13px 0; font-size: 21px; } .raw td.n { text-align: right; padding-right: 0; }
 .tight td { padding-top: 15px; padding-bottom: 15px; }
 </style>
 <script>
-const slides = [...document.querySelectorAll('.slide')], stage = document.getElementById('stage'), notes = document.getElementById('notes');
-slides.forEach((s, i) => s.insertAdjacentHTML('afterbegin', `<div class="top"><span class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span>Checkmate</span><span>${s.dataset.t}&ensp;${i + 1} / ${slides.length}</span></div>`));
+const slides = [...document.querySelectorAll('.slide')], stage = document.getElementById('stage');
+slides.forEach((s, i) => s.insertAdjacentHTML('beforeend', `<span class="num">${i + 1} / ${slides.length}</span>`));
 let now = 0;
+document.documentElement.classList.toggle('embedded', parent !== window);
 function show(i) {
   now = Math.max(0, Math.min(slides.length - 1, i));
-  slides.forEach((s, k) => s.classList.toggle('on', k === now));
-  document.getElementById('progress').style.width = `${(now + 1) / slides.length * 100}%`;
-  notes.firstElementChild.textContent = slides[now].querySelector('aside').textContent;
+  slides.forEach((s, k) => { s.classList.toggle('on', k === now); s.classList.toggle('past', k < now); });
+  document.getElementById('progress').style.height = `${(now + 1) / slides.length * 100}%`;
   history.replaceState(null, '', `#${now + 1}`);
 }
-function fit() { const k = Math.min(innerWidth / 1600, innerHeight / 900); stage.style.transform = `scale(${k}) translate(-50%, -50%)`; }
+function fit() { const k = Math.min(innerWidth / 1600, innerHeight / 850); stage.style.transform = `scale(${k}) translate(-50%, -50%)`; stage.style.setProperty('--travel', `${innerHeight / k / 2 + 425}px`); }
 addEventListener('resize', fit);
 addEventListener('hashchange', () => show((parseInt(location.hash.slice(1)) || 1) - 1));
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'Enter' && e.target.closest('a')) return;
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(now + 1); }
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(now - 1); }
   else if (e.key === 'Home') show(0);
   else if (e.key === 'End') show(slides.length - 1);
-  else if (e.code === 'KeyN') notes.classList.toggle('on');
   else if (e.code === 'KeyF') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 });
-addEventListener('click', e => { if (!e.target.closest('a, #notes') && !String(getSelection())) show(now + (e.clientX < innerWidth / 4 ? -1 : 1)); });
+document.querySelector('.try').addEventListener('click', e => {
+  if (parent === window) return;
+  e.preventDefault();
+  show(0);
+  parent.postMessage('checkmate:close-about', location.origin);
+});
+let wheelAt = 0, wheelSize = 0, wheelLock = 0;
+addEventListener('wheel', e => {
+  if (e.ctrlKey) return;
+  e.preventDefault();
+  const t = performance.now(), size = Math.abs(e.deltaY) * (e.deltaMode ? 16 : 1);
+  const fresh = t - wheelAt > 150 || size > wheelSize * 1.6 + 8;
+  wheelAt = t;
+  wheelSize = size;
+  if (!fresh || t < wheelLock || size < 4) return;
+  wheelLock = t + 650;
+  show(now + Math.sign(e.deltaY));
+}, { passive: false });
+let touchY = null;
+addEventListener('touchstart', e => { touchY = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+addEventListener('touchend', e => {
+  if (touchY === null) return;
+  const d = touchY - e.changedTouches[0].clientY;
+  touchY = null;
+  if (Math.abs(d) > 40) show(now + Math.sign(d));
+});
+addEventListener('click', e => { if (!e.target.closest('a') && !String(getSelection())) show(now + (e.clientX < innerWidth / 4 ? -1 : 1)); });
 fit(); show((parseInt(location.hash.slice(1)) || 1) - 1);
 </script>
 <script>

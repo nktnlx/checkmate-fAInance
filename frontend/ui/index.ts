@@ -17,6 +17,7 @@ import {
 } from "./format";
 import { renderMarkdown } from "./markdown";
 import { renderSteps } from "./steps";
+import { switchScreen } from "./transition";
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -36,6 +37,7 @@ function isAbortError(error: unknown): boolean {
 export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): Promise<void> {
   const fileInput = byId<HTMLInputElement>("file-input");
   const dropzone = byId<HTMLLabelElement>("dropzone");
+  const product = byId<HTMLElement>("product");
   const uploadScreen = byId<HTMLElement>("upload");
   const dashboard = byId<HTMLElement>("dashboard");
   const chatForm = byId<HTMLFormElement>("chat-form");
@@ -110,7 +112,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     void (async () => {
       try {
         await gateway.clearStatement();
-        showUpload("Текущая выписка очищена. Загрузите новую, чтобы продолжить.");
+        await changeScreen(() => showUpload("Текущая выписка очищена. Загрузите новую, чтобы продолжить."));
       } finally {
         isClearing = false;
       }
@@ -142,6 +144,17 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     status.classList.toggle("is-error", isError);
   }
 
+  async function changeScreen(update: () => void | Promise<void>): Promise<void> {
+    if (product.hidden) {
+      await update();
+      return;
+    }
+    await switchScreen(async () => {
+      window.scrollTo(0, 0);
+      await update();
+    });
+  }
+
   function showUpload(message = ""): void {
     uploadScreen.hidden = false;
     dashboard.hidden = true;
@@ -164,7 +177,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
 
     try {
       const transactions = await gateway.importStatement(file);
-      await showDashboard(transactions, true);
+      await changeScreen(() => showDashboard(transactions, true));
     } catch (error) {
       const message = error instanceof StatementRejectedError ? error.message : "Не удалось обработать выписку";
       setUploadStatus(reportError(message, error), true);
