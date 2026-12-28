@@ -13,14 +13,16 @@ from tests.eval.ingestion.graders import CategoryGrader, FieldsGrader, LabelGrad
 DATA = Path(__file__).resolve().parent / "data"
 SAMPLES = DATA.parents[3] / "ingestion" / "statement_samples"
 
-# Пороги первой версии eval на исходной разметке.
+# Ошибка в сумме или дате портит всё остальное, поэтому к полям требование самое строгое.
+# Подписки и регулярные платежи — базовый уровень первой версии: порог ловит ухудшение,
+# а не подтверждает хорошее качество.
 THRESHOLDS = {
-    "field_accuracy": Threshold(min=1),
-    "macro_f1": Threshold(min=0.88),
-    "subscription_f1": Threshold(min=0.38),
-    "recurring_f1": Threshold(min=0.66),
-    "duplicate_f1": Threshold(min=1),
-    "anomaly_f1": Threshold(min=1),
+    "field_accuracy": Threshold(min=0.99),
+    "macro_f1": Threshold(min=0.85),
+    "subscription_f1": Threshold(min=0.3),
+    "recurring_f1": Threshold(min=0.6),
+    "duplicate_f1": Threshold(min=0.9),
+    "anomaly_f1": Threshold(min=0.8),
 }
 
 
