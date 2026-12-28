@@ -1,143 +1,176 @@
 # Конвенции проекта
 
-Рабочие договорённости по структуре и API бэкенда для параллельной работы команды. Дополняется по ходу работы.
+Договорённости команды по структуре и API. Дополняются по ходу работы.
 
 ## Роли и зоны ответственности
 
-- **Бортников Даниил** — A (данные) + B (воркфлоу импорта): разбор выписки, категоризация, метки (подписки/регулярные/дубли/аномалии).
-- **Козлов Никита** — C (модуль данных) + D (агент и чат) + E (интеграция): агрегации, выборка по меткам, тулы, чат-агент, сборка, CI; на фронте — `storage` и `gateway` (см. структуру ниже).
-- **Никитин Александр** — F (защита) + G (UI): дашборд, чат UI, питч.
+- **Бортников Даниил**: A (данные) и B (воркфлоу импорта). Разбор выписки, категоризация, метки (подписки/регулярные/дубли/аномалии).
+- **Козлов Никита**: C (модуль данных), D (агент и чат) и E (интеграция). Агрегации, выборка по меткам, тулы, чат-агент, сборка, CI, на фронте `storage` и `gateway` (см. структуру ниже).
+- **Никитин Александр**: F (защита) и G (UI). Дашборд, чат UI, питч.
 
 ## Структура проекта
 
 ```
 checkmate-fAInance/
 ├── backend/
-│   ├── orchestrator/  # Никита — координирует импорт/аналитику/чат, владеет интерфейсами (см. ниже)
-│   ├── ingestion/     # Даниил — разбор CSV/PDF, категоризация, метки; statement_samples/ — синтетические выписки + эталоны
-│   ├── analytics/     # Никита — агрегации, выборка по меткам, тулы для агента
-│   ├── agent/          # Никита — чат-агент поверх тулов analytics
+│   ├── orchestrator/  # Никита: координирует импорт/аналитику/чат, владеет интерфейсами (см. ниже)
+│   ├── ingestion/     # Даниил: разбор CSV/PDF, категоризация, метки; в statement_samples/ синтетические выписки + эталоны
+│   ├── analytics/     # Никита: агрегации, выборка по меткам, тулы для агента
+│   ├── agent/          # Никита: чат-агент поверх тулов analytics
 │   ├── app/            # composition root + точка входа + тонкий слой роутов (см. ниже)
-│   ├── core/           # Settings, LLM (инкапсулирует rate-limit + логирование), schemas.py — общие модели (см. ниже)
-│   └── tests/          # юнит/интеграционные тесты; eval-пайплайны — в tests/eval/ (в CI не входят, запуск вручную)
+│   ├── core/           # Settings, LLM (инкапсулирует rate-limit + логирование), общие модели в schemas.py (см. ниже)
+│   └── tests/          # юнит/интеграционные тесты; eval-пайплайны в tests/eval/ (в CI не входят, запуск вручную)
 ├── frontend/
-│   ├── main.ts         # composition root фронта — собирает storage → gateway → ui (см. ниже)
-│   ├── ui/             # Александр — дашборд, чат UI, владеет интерфейсом Gateway (см. ниже)
-│   ├── gateway/        # Никита — HttpGateway реализует Gateway, владеет ToolRunner, весь HTTP и протокол чата
-│   └── storage/        # Никита — реализует ToolRunner, единственный модуль, который трогает IndexedDB
+│   ├── main.ts         # composition root фронта, собирает storage → gateway → ui (см. ниже)
+│   ├── ui/             # Александр: дашборд, чат UI, владеет интерфейсом Gateway (см. ниже)
+│   ├── gateway/        # Никита: HttpGateway реализует Gateway, владеет ToolRunner, весь HTTP и протокол чата
+│   └── storage/        # Никита: реализует ToolRunner, единственный модуль, который трогает IndexedDB
 ├── deploy/             # прод: compose-файл, Caddy (HTTPS) и разовая подготовка сервера
 ├── .github/workflows/  # CI/CD: тесты на PR, тесты и деплой при пуше в main
 └── docs/               # чекпоинты, архитектура, конвенции
 ```
 
-Три зоны ответственности бэка — **ingestion** (Даниил) и **analytics + agent** (Никита), координируемые через **orchestrator**. Граница между ними — два контракта:
+На бэке **ingestion** ведёт Даниил, **analytics + agent** ведёт Никита, координирует их **orchestrator**. Граница между ними состоит из двух контрактов:
 
 - формат нормализованной операции с проставленными метками (ingestion → analytics);
-- набор тул-обёрток, который analytics отдаёт агенту (analytics → agent), и который Никита должен уметь мокать для eval агента независимо от реализации Даниила.
+- набор тул-обёрток, который analytics отдаёт агенту (analytics → agent). Никита должен уметь мокать его для eval агента независимо от реализации Даниила.
 
 ## Инверсия зависимостей между модулями
 
-`orchestrator` — бизнес-модуль: ему нужны три способности («разобрать выписку», «записать результат», «ответить в чате»). Поэтому именно он описывает интерфейсы для них (ABC), а не какой-то отдельный нейтральный пакет вроде `ports`. Названы по функциональности, без приписок вроде «Port» — `Ingestion`, `DataStore`, `Agent`. Реализации называются с припиской, по которой сразу понятно, что это реализация: `WorkflowIngestion` (в `ingestion`) и `LangGraphAgent` (в `agent`) реализуют соответственно `Ingestion` и `Agent`; `IndexAnalytics` (в `analytics`, см. ниже про write-путь) реализует `DataStore`. Зависимость идёт от реализации к бизнес-модулю, а не наоборот (классический DIP: интерфейс живёт у потребителя, называется по функциональности, без приписок; реализация — с припиской).
+`orchestrator` содержит бизнес-логику. Ему нужно разобрать выписку, записать результат и ответить в чате, поэтому он сам описывает интерфейсы (ABC) для этого. Отдельного пакета вроде `ports` нет.
 
-У `analytics` есть второй потребитель — сам `agent`: в рантайме агент вызывает аналитические функции как LangGraph-тулы напрямую, не через `orchestrator`. Значит нужен отдельный интерфейс (`Tools` — `get_transactions`, `get_summary`), которым владеет `agent`, а `analytics` реализует его той же `IndexAnalytics`: ещё одна зависимость от реализации к потребителю, `analytics → agent`. Оба метода принимают один и тот же `TransactionFilter` (`label`/`category`/`status`/`statuses`/`direction`/`merchant`/`date_from`/`date_to`/`order_by`/`order_dir`/`limit`, все поля необязательны), а `get_summary` — ещё и `SummaryQuery` (`group_by`: category/month/merchant/label/none, `metric`: sum/count). Фильтр — зеркало фронтового `TransactionFilter` (`frontend/ui/gateway.ts`), так что отдельного `get_labeled` нет: выборка по метке — это `get_transactions` с заполненным `label`.
+Интерфейс называется по функциональности, без приписок вроде «Port»: `Ingestion`, `DataStore`, `Agent`. У реализации приписка есть, чтобы было видно, что это реализация:
 
-Интерфейсы `DataStore` (от `orchestrator`) и `Tools` (от `agent`) специально не объединены в один, хотя оба реализует один и тот же класс `IndexAnalytics`. Это Interface Segregation: `orchestrator` не должен зависеть от методов чтения/агрегации, которые ему не нужны (он только пишет импортированные операции — `DataStore` объявляет только `save`), а `agent` — от метода записи, который не вызывает никогда (`Tools` объявляет только `get_transactions`/`get_summary`). Общий «толстый» интерфейс заставил бы обоих тянуть за собой чужую часть контракта. То, что оба интерфейса на практике реализует один объект — нормально и ожидаемо (роль-интерфейсы): `IndexAnalytics` — одна реализация на два интерфейса, а не два отдельных класса. Сумм/выборки по меткам для дашборда (REST `/analytics/*`) в `DataStore` больше нет — это теперь целиком фронтенд (`gateway`/`storage` над IndexedDB, см. «Инверсия зависимостей на фронтенде» и «API» ниже), а не бэкенд.
+- `WorkflowIngestion` (в `ingestion`) реализует `Ingestion`;
+- `LangGraphAgent` (в `agent`) реализует `Agent`;
+- `IndexAnalytics` (в `analytics`) реализует `DataStore`.
 
-`core` — инфраструктурный модуль, поэтому в направлении «core → его потребители» классического DIP между модулями нет: `ingestion`/`analytics`/`agent`/`orchestrator`/`app` зависят от него напрямую, импортируя как обычную библиотеку. Внутри самого `core` DIP есть только у `LLM` — на случай смены провайдера; `Settings` — конкретный класс без интерфейса, менять источник настроек (не переменные окружения, а что-то ещё) пока не планируется, см. «Модуль core» ниже.
+Зависимость идёт от реализации к бизнес-модулю (DIP: интерфейс живёт у потребителя).
 
-`app` — composition root: единственное место, которому разрешено знать и про `orchestrator`, и про конкретные `ingestion`/`analytics`/`agent` одновременно. Внутри он разделён по ответственности: `main.py` — точка входа, один раз при старте создаёт конкретные реализации и передаёт их в `orchestrator` (конструктор/DI); `routes/` — тонкие HTTP-хендлеры, которые только дёргают уже собранный `orchestrator`, сами ничего не создавая. Только так оркестратор получает рабочие объекты, оставаясь зависимым лишь от собственных интерфейсов.
+У `analytics` есть второй потребитель, `agent`. Он вызывает аналитические функции как LangGraph-тулы напрямую, минуя `orchestrator`. Для этого `agent` владеет интерфейсом `Tools` (`get_transactions`, `get_summary`), и его реализует та же `IndexAnalytics`. Отсюда зависимость `analytics → agent`.
+
+Оба метода принимают один `TransactionFilter` (`label`/`category`/`status`/`statuses`/`direction`/`merchant`/`date_from`/`date_to`/`order_by`/`order_dir`/`limit`, все поля необязательны). `get_summary` принимает ещё и `SummaryQuery` (`group_by`: category/month/merchant/label/none, `metric`: sum/count). Фильтр повторяет фронтовый `TransactionFilter` (`frontend/ui/gateway.ts`). Отдельного `get_labeled` нет: для выборки по метке вызывают `get_transactions` с заполненным `label`.
+
+`DataStore` и `Tools` специально не объединены, хотя их реализует один класс `IndexAnalytics` (Interface Segregation). `orchestrator` только пишет импортированные операции, поэтому `DataStore` объявляет только `save`. `agent` только читает, поэтому `Tools` объявляет только `get_transactions`/`get_summary`. Общий интерфейс заставил бы обоих зависеть от чужих методов. Сумм и выборки по меткам для дашборда (REST `/analytics/*`) в `DataStore` нет, их считает фронтенд (`gateway`/`storage` над IndexedDB, см. «Инверсия зависимостей на фронтенде» и «API» ниже).
+
+От `core` модули `ingestion`/`analytics`/`agent`/`orchestrator`/`app` зависят напрямую, как от обычной библиотеки. Внутри `core` интерфейс есть только у `LLM`, на случай смены провайдера. `Settings` остаётся конкретным классом: менять источник настроек (переменные окружения) пока не планируется, см. «Модуль core» ниже.
+
+`app` служит composition root. Только ему разрешено знать и про `orchestrator`, и про конкретные `ingestion`/`analytics`/`agent`:
+
+- `main.py`, точка входа, один раз при старте создаёт реализации и передаёт их в `orchestrator` (конструктор/DI);
+- `routes/` содержит тонкие HTTP-хендлеры, которые вызывают собранный `orchestrator` и сами ничего не создают.
+
+Так оркестратор получает рабочие объекты, но зависит только от собственных интерфейсов.
 
 ## Модуль core
 
-`core` — общая инфраструктура, которой пользуются все серверные модули напрямую (см. выше). Внутри:
+Общая инфраструктура, которой напрямую пользуются все серверные модули.
 
-- **`settings.py`** — `Settings`, конкретный класс на `pydantic-settings` (не интерфейс: отдельной реализации не заводим — достаточно единственного класса, composition root использует его инстанс напрямую). Поля (ключ и модель LLM-провайдера, `max_tool_calls`, TTL незавершённого `thread_id`, путь к чекпоинтеру LangGraph и т.п.) сопоставляются с переменными окружения по имени автоматически, без ручного `os.environ.get`; `.env` поддерживается, см. `backend/.env.example`.
-- **`llm.py`** — интерфейс `LLM`, реализация `OpenAiCompatibleLLM` — поверх `langchain_openai.ChatOpenAI` (`base_url` + `api_key`, `bind_tools`/`with_structured_output`): работает с любым OpenAI-совместимым провайдером (Neural Deep, llm7.io, tokenator.top и т.п.), а не конкретно с OpenAI или Anthropic. Изначально здесь был ручной клиент поверх сырого `openai` SDK с самописным structured output (схема текстом в промпте + regex-извлечение JSON) и самописным tool-calling протоколом — на предположении, что у провайдера нет надёжной нативной поддержки ни того, ни другого. Ручная реализация заменена на `ChatOpenAI` — готовое решение вместо повторной реализации того же самого руками. Проверка на `tokenator.top` показала: нативный tool-calling работает надёжно, а схему из `response_format` модели (`glm-5.3-flash`, `deepseek-v4.1-flash-1214`) часто игнорируют. Поэтому всё, что требует структурированного ответа, — категории импорта, проверка ответа агента, вердикты судей eval — получаем вызовом тула. Системный промпт — не отдельный параметр, а обычное сообщение с `role="system"` внутри `messages`. У `LLM` два метода, под два разных способа получить структурированный результат от модели:
-  - `complete(messages, response_format=None, **params)` — `response_format` — опциональный pydantic-класс для structured output: если передан, вызывает `self._model.with_structured_output(response_format, include_raw=True).ainvoke(messages)` (`include_raw=True` — чтобы при неудачном парсинге было что вернуть в `StructuredOutputError.raw_content`, иначе доступен только факт ошибки парсера, без сырого ответа модели) и возвращает распарсенный объект этого класса; без `response_format` — просто `self._model.ainvoke(messages)`, строка из `.content`. Ответ не по схеме — всегда `StructuredOutputError`. `ingestion` получает категории не через него, а вызовом тула `submit_categories` (`complete_with_tools`): часть провайдеров `response_format` игнорирует; `agent` вызывает `complete` без схемы и только для финального ответа, когда бюджет вызовов тулов исчерпан.
-  - `complete_with_tools(messages, tools, **params) -> ToolCallResult` — нативный OpenAI-совместимый tool-calling через `self._model.bind_tools(tools, tool_choice="auto").ainvoke(messages)`: `tools` — список JSON Schema тулов, `tool_choice="auto"` — модель должна иметь возможность ответить обычным текстом, если тул не нужен. Выбор тула (или его отсутствие) разбирается из `AIMessage.tool_calls`/`.content` самим LangChain, без парсинга текста ответа регэкспом; невалидный JSON в аргументах тула LangChain сам кладёт в `AIMessage.invalid_tool_calls` вместо исключения парсера — `OpenAiCompatibleLLM` превращает это в `ToolCallArgumentsError`. Этим методом пользуются `agent` (выбор тула в `LangGraphAgent`, тул `submit_review` в `AnswerReviewer`) и `ingestion` (тул `submit_categories`). Прежний текстовый decision-протокол (`_Decision`/`_ToolDecision`/`_AnswerDecision` + `_extract_json`) снят полностью.
+### `settings.py`
 
-  Rate-limit (задача E.18) — `InMemoryRateLimiter` из `langchain_core`, передан в конструктор `ChatOpenAI(rate_limiter=...)` — `ChatOpenAI` сам применяет его на каждый запрос, вручную `await rate_limiter.aacquire()` перед вызовом не нужен. Один инстанс лимитера на все вызовы через этот `LLM`, частота — `settings.llm_requests_per_minute`. Повторы при обрыве соединения/таймауте/429/5xx — `ChatOpenAI(max_retries=settings.llm_max_retries)` (по умолчанию 5, встроенный backoff openai SDK, а не самописный цикл); повторы внутри одного вызова не расходуют `max_tool_calls`. Логирование каждого вызова (задача D.14: модель, токены и латентность на уровне INFO, промпт и ответ — на DEBUG) — через стандартный `logging.Logger` (`logging.getLogger(__name__)` в самом модуле, без инъекции через конструктор — `logging.Logger` уже сам по себе стабильный интерфейс с подключаемой реализацией через `logging.config`, писать свой незачем); конфигурация (уровень, формат) настраивается один раз в `app/main.py` (`logging.basicConfig(level=settings.log_level, ...)`) и применяется ко всем логгерам сразу. Всё это — внутри одного и того же класса `OpenAiCompatibleLLM`, срабатывает прозрачно для вызывающего кода, одинаково для обоих методов.
-- **`prompts.py`** — `PromptReader`, конкретный класс (не интерфейс, по тем же соображениям, что и `Settings`): один метод `read(path) -> str`, инкапсулирует доступ к файловой системе. Сам текст системного промпта `core` не хранит и не знает — это бизнес-контент конкретного модуля: `ingestion` и `agent` держат свои `.md`-файлы в собственном каталоге (`ingestion/prompts/`, `agent/prompts/`) и читают их через инжектированный `PromptReader` при инициализации (`prompt_reader.read(Path(__file__).parent / "prompts" / "...")`), а не передают готовый текст промпта через composition root — иначе `app/main.py` пришлось бы знать содержимое/пути чужих промптов.
-- **`schemas.py`** — общие pydantic-модели: `Transaction` (дата, описание, мерчант, сумма, валюта, MCC, категория, статус, метки) и enum'ы `Label`, `Category`, `Status` — контракт данных, пересекающий `ingestion → analytics → agent → app`.
-  - `merchant` — нормализованное имя контрагента, которое воркфлоу извлекает из сырого `description` (банковские описания зашумлены: маски карт, UTR/RRN, коды авторизации). Нужен отдельно от `description`, потому что детекторы подписок/регулярных платежей/дублей надёжно группируют именно по нему, а не по шумному тексту; может быть `None`, если извлечь не удалось.
-  - `status` (`Status`: `completed`/`pending`/`failed`/`reversed`) — воркфлоу не отбрасывает неуспешные операции молча, а размечает их статусом (в эталонной Т‑Банк выписке из «Данные во время работы приложения» — ровно так: 592 `completed` и 1 `failed`). По умолчанию в агрегации (`get_summary`) участвуют только `completed` — остальные статусы видны в списке операций, но не искажают суммы.
+`Settings` на `pydantic-settings`, конкретный класс без интерфейса, composition root использует его инстанс напрямую. Поля (ключ и модель LLM-провайдера, `max_tool_calls`, TTL незавершённого `thread_id`, путь к чекпоинтеру LangGraph и т.п.) сопоставляются с переменными окружения по имени автоматически, без ручного `os.environ.get`. `.env` поддерживается, см. `backend/.env.example`.
+
+### `llm.py`
+
+Интерфейс `LLM` и реализация `OpenAiCompatibleLLM` поверх `langchain_openai.ChatOpenAI` (`base_url` + `api_key`, `bind_tools`/`with_structured_output`). Работает с любым OpenAI-совместимым провайдером (Neural Deep, llm7.io, tokenator.top и т.п.).
+
+Раньше здесь был ручной клиент поверх `openai` SDK с самописными structured output и tool-calling, его заменило готовое решение. Проверка на `tokenator.top` показала, что нативный tool-calling работает надёжно, а схему из `response_format` модели (`glm-5.3-flash`, `deepseek-v4.1-flash-1214`) часто игнорируют. Поэтому структурированный ответ (категории импорта, проверка ответа агента, вердикты судей eval) всегда получаем вызовом тула.
+
+Системный промпт передаётся обычным сообщением с `role="system"` внутри `messages`. У `LLM` два метода:
+
+- `complete(messages, response_format=None, **params)`. Без `response_format` вызывает `self._model.ainvoke(messages)` и возвращает строку из `.content`. Если передан pydantic-класс, вызывает `self._model.with_structured_output(response_format, include_raw=True).ainvoke(messages)` и возвращает объект этого класса. `include_raw=True` нужен, чтобы при неудачном парсинге сырой ответ модели попал в `StructuredOutputError.raw_content`. Ответ не по схеме всегда даёт `StructuredOutputError`. Методом пользуется `agent`, без схемы и только для финального ответа, когда бюджет вызовов тулов исчерпан.
+- `complete_with_tools(messages, tools, **params) -> ToolCallResult`. Нативный tool-calling через `self._model.bind_tools(tools, tool_choice="auto").ainvoke(messages)`, где `tools` содержит список JSON Schema тулов. С `tool_choice="auto"` модель может ответить обычным текстом, если тул не нужен. Выбор тула LangChain сам разбирает из `AIMessage.tool_calls`/`.content`. Невалидный JSON в аргументах он кладёт в `AIMessage.invalid_tool_calls`, а `OpenAiCompatibleLLM` превращает это в `ToolCallArgumentsError`. Методом пользуются `agent` (выбор тула в `LangGraphAgent`, тул `submit_review` в `AnswerReviewer`) и `ingestion` (тул `submit_categories`).
+
+Общее для обоих методов поведение живёт внутри `OpenAiCompatibleLLM`, вызывающий код о нём не знает:
+
+- **Rate-limit (задача E.18).** `InMemoryRateLimiter` из `langchain_core` передан в `ChatOpenAI(rate_limiter=...)` и применяется к каждому запросу, вручную `await rate_limiter.aacquire()` вызывать не нужно. Лимитер один на все вызовы через этот `LLM`, частота задаётся в `settings.llm_requests_per_minute`.
+- **Повторы** при обрыве соединения/таймауте/429/5xx делает `ChatOpenAI(max_retries=settings.llm_max_retries)`, по умолчанию 5, со встроенным backoff openai SDK. Повторы внутри одного вызова не расходуют `max_tool_calls`.
+- **Логирование (задача D.14).** Модель, токены и латентность пишутся на уровне INFO, промпт и ответ на DEBUG. Используется стандартный `logging.Logger` (`logging.getLogger(__name__)` в самом модуле, без инъекции через конструктор). Уровень и формат настраиваются один раз в `app/main.py` (`logging.basicConfig(level=settings.log_level, ...)`).
+
+### `prompts.py`
+
+`PromptReader`, конкретный класс с одним методом `read(path) -> str`, инкапсулирует доступ к файловой системе. Тексты промптов `core` не хранит. `ingestion` и `agent` держат свои `.md`-файлы у себя (`ingestion/prompts/`, `agent/prompts/`) и читают их при инициализации через инжектированный `PromptReader` (`prompt_reader.read(Path(__file__).parent / "prompts" / "...")`). Через composition root готовый текст не передаётся, иначе `app/main.py` пришлось бы знать пути чужих промптов.
+
+### `schemas.py`
+
+Общие pydantic-модели: `Transaction` (дата, описание, мерчант, сумма, валюта, MCC, категория, статус, метки) и enum'ы `Label`, `Category`, `Status`. Это контракт данных для `ingestion → analytics → agent → app`.
+
+- `merchant` содержит нормализованное имя контрагента, которое воркфлоу извлекает из сырого `description` (в банковских описаниях много шума: маски карт, UTR/RRN, коды авторизации). По нему группируют операции детекторы подписок/регулярных платежей/дублей. Если извлечь имя не удалось, здесь `None`.
+- `status` (`Status`: `completed`/`pending`/`failed`/`reversed`). Воркфлоу не отбрасывает неуспешные операции, а размечает их статусом (в эталонной Т‑Банк выписке из «Данные во время работы приложения» 592 `completed` и 1 `failed`). В агрегации (`get_summary`) по умолчанию участвуют только `completed`. Остальные видны в списке операций, но не искажают суммы.
 
 ### Формат `SummaryResult`
 
-`SummaryResult` (`by_category`/`by_month` на бэке, `byCategory`/`byMonth` на фронте) — ровно два среза, которые
-нужны дашборду по ТЗ («расходы по категориям и месяцам», `docs/checkpoint-1.md`), и ничего больше:
+`SummaryResult` (`by_category`/`by_month` на бэке, `byCategory`/`byMonth` на фронте) содержит только два среза, которые
+нужны дашборду по ТЗ («расходы по категориям и месяцам», `docs/checkpoint-1.md`):
 
-- `byCategory: Record<string, number>` — ключ: значение `Category` (`"groceries"`/`"dining"`/`"clothing"`/
+- `byCategory: Record<string, number>`. Ключ: значение `Category` (`"groceries"`/`"dining"`/`"clothing"`/
   `"home_goods"`/`"electronics"`/`"general_retail"`/`"marketplaces"`/`"transport"`/`"travel"`/`"housing"`/
   `"utilities"`/`"health"`/`"entertainment"`/`"online_services"`/`"salary"`/`"other_income"`/`"transfers"`/
   `"cash"`/`"financial_services"`/`"other"`), значение: сумма `amount` операций с этой категорией.
-- `byMonth: Record<string, number>` — ключ: `"YYYY-MM"` (первые 7 символов `date` операции), значение: сумма
+- `byMonth: Record<string, number>`. Ключ: `"YYYY-MM"` (первые 7 символов `date` операции), значение: сумма
   `amount` операций за этот месяц.
 
-Остальные атрибуты `Transaction` в `SummaryResult` не попадают осознанно:
+Остальных атрибутов `Transaction` в нём нет осознанно:
 
-- `merchant`/`mcc` — это измерение для детализации (список конкретных операций), а не агрегат; для них есть
-  `get_transactions` с фильтром, а не `get_summary`.
-- `status` — не третий срез (`byStatus` нет), а фильтр: решает, участвует ли операция в сумме вообще (см. выше
-  про дефолтный `completed`), а не образует отдельную группировку.
-- `currency` — мультивалютность не часть ТЗ, суммировать разные валюты в одном числе без конвертации
-  бессмысленно.
-- подписки/регулярные платежи/дубли/аномалии (`labels`) — это списки конкретных транзакций, а не числа; они
-  получаются через `get_transactions({ label })`, не через `get_summary`.
+- `merchant`/`mcc` нужны для списка конкретных операций, его даёт `get_transactions` с фильтром.
+- `status` работает как фильтр: решает, участвует ли операция в сумме (по умолчанию `completed`, см. выше).
+  Отдельного среза `byStatus` нет.
+- `currency`: мультивалютность не входит в ТЗ, а складывать разные валюты без конвертации бессмысленно.
+- подписки/регулярные платежи/дубли/аномалии (`labels`) получают списком операций через `get_transactions({ label })`.
 
-Оба словаря считаются только над операциями, прошедшими `TransactionFilter` (пустой фильтр — вся выписка);
-при пустой выборке оба словаря — `{}`, это не ошибка. Пример: `get_summary({})` на выписке из нескольких
+Оба словаря считаются только над операциями, прошедшими `TransactionFilter` (пустой фильтр означает всю выписку).
+При пустой выборке оба словаря равны `{}`, это не ошибка. Пример: `get_summary({})` на выписке из нескольких
 категорий и месяцев вернёт `{"byCategory": {"groceries": -8640.07, "other": 72000.0, ...}, "byMonth":
-{"2026-01": 61054.43, "2026-02": -4119.0}}`; `get_summary({"category": "groceries"})` вернёт `byCategory` с
-одним ключом `"groceries"`, а `byMonth` — помесячную разбивку уже только по этой категории.
+{"2026-01": 61054.43, "2026-02": -4119.0}}`. `get_summary({"category": "groceries"})` вернёт `byCategory` с
+одним ключом `"groceries"` и `byMonth` с помесячной разбивкой только по этой категории.
 
 ## Сменяемость бэкенда analytics (IndexedDB ↔ гипотетический Postgres)
 
-`Tools`/`DataStore` — интерфейсы, поэтому у `analytics` может быть несколько взаимозаменяемых конкретных реализаций, например `IndexAnalytics` (текущая, MVP) и гипотетическая `PostgresAnalytics`. Подмена делается одной строкой в DI-сборке `app/main.py`, без изменений в `orchestrator`/`agent`/`app/routes`.
+`Tools`/`DataStore` заданы интерфейсами, поэтому реализацию `analytics` можно заменить: вместо текущей `IndexAnalytics` (MVP) подставить, например, гипотетическую `PostgresAnalytics`. Меняется одна строка в DI-сборке `app/main.py`, а `orchestrator`/`agent`/`app/routes` остаются прежними.
 
-Важно: внутри `analytics` **нет** отдельного слоя-репозитория, который достаёт сырые строки, а агрегацию считает поверх них на Python. Это была бы лишняя абстракция — реальная агрегация и так максимально дешёво считается нативными средствами конкретного хранилища:
+Внутри `analytics` **нет** слоя-репозитория, который достаёт сырые строки и агрегирует их на Python. Агрегацию считает само хранилище:
 
-- в `IndexAnalytics` каждый метод `Tools` (`get_transactions`, `get_summary`) вызывает `interrupt()` и передаёт `args` на фронт; выборку/агрегацию выполняет **сам `storage`** на клиенте (у него есть данные и курсоры/индексы IndexedDB) и возвращает уже готовый результат;
-- в `PostgresAnalytics` тот же метод просто выполняет SQL с `GROUP BY`/`WHERE` и получает агрегат от СУБД.
+- в `IndexAnalytics` каждый метод `Tools` (`get_transactions`, `get_summary`) вызывает `interrupt()` и передаёт `args` на фронт. Выборку и агрегацию выполняет `storage` на клиенте и возвращает готовый результат;
+- в `PostgresAnalytics` тот же метод выполнит SQL с `GROUP BY`/`WHERE` и получит агрегат от СУБД.
 
-Оба варианта в своём методе только приводят полученный результат к общей pydantic-схеме ответа — лишней бизнес-логики, объединяющей данные, в `analytics` нет. Цена такого подхода — дублирование агрегационной логики между `storage` (JS/TS) и гипотетической Postgres-реализацией (SQL) при смене бэкенда; выигрыш — сырые строки (до ~600 на выписку) не гоняются по сети ради каждой агрегации.
+Метод только приводит результат к общей pydantic-схеме ответа. При смене бэкенда логику агрегации придётся продублировать в `storage` (JS/TS) и в SQL. Зато сырые строки (до ~600 на выписку) не гоняются по сети ради каждой агрегации.
 
 ## Инверсия зависимостей на фронтенде
 
-Та же логика DIP, что и на бэкенде, но в два слоя — цепочка `storage → gateway → ui`, зеркало бэкендовой `analytics → agent → orchestrator`.
+Логика та же, что на бэкенде, цепочка `storage → gateway → ui` повторяет `analytics → agent → orchestrator`.
 
-`ui` — бизнес-логика фронта (аналог `orchestrator`), ей нужна способность «импортировать выписку / получить операции обратно / получить аналитику / спросить агента» — значит именно `ui` описывает интерфейс для этого, названный по функциональности, без приписок: `Gateway` (`importStatement`, `getTransactions`, `getSummary`, `askChat`, `clearStatement`). Весь HTTP и протокол двухэндпоинтового чата (`need_data`/`thread_id`/цикл `/chat/message` ↔ `/chat/continue`, `/chat/stop`) переезжают в отдельный модуль `gateway`, чей класс `HttpGateway` реализует `Gateway` — `ui` про этот протокол вообще не знает, только вызывает `gateway.askChat(question)` и получает готовый ответ.
+`ui` содержит бизнес-логику фронта (аналог `orchestrator`) и поэтому описывает интерфейс `Gateway` (`importStatement`, `getTransactions`, `getSummary`, `askChat`, `clearStatement`). Его реализует класс `HttpGateway` из модуля `gateway`. Там же весь HTTP и протокол чата (`need_data`/`thread_id`/цикл `/chat/message` ↔ `/chat/continue`, `/chat/stop`). `ui` про протокол не знает, он вызывает `gateway.askChat(question)` и получает готовый ответ.
 
-Бэкенд не хранит выписку между запросами (см. «Граф зависимостей» ниже), поэтому `ui` не может просто держать список операций в памяти между перезагрузками страницы — источник правды это IndexedDB. Отсюда `getTransactions()` в `Gateway`: `ui` вызывает его при старте, чтобы получить операции прошлого импорта, если он был. `HttpGateway.importStatement` после ответа `/statements/import` сам сохраняет операции в IndexedDB, а `getTransactions()`/`getSummary()` читают и агрегируют их обратно — всё это через уже существующий `ToolRunner` (тулы `save_transactions`/`get_transactions`/`get_summary`), без похода на бэкенд и без нового интерфейса: `gateway` просит `storage` выполнить тул так же, как для чата, только синхронно, вне протокола `need_data`. Выборка и агрегация — всегда дело `storage` над его копией в IndexedDB, а не бэкенда над присланным по HTTP списком: `transactions` в сигнатурах `Gateway` ради этого больше не передаётся — `storage` и так знает свою выписку.
+Бэкенд не хранит выписку между запросами, источником правды служит IndexedDB. При старте `ui` вызывает `getTransactions()`, чтобы получить операции прошлого импорта, если он был. `HttpGateway.importStatement` после ответа `/statements/import` сам сохраняет операции в IndexedDB, а `getTransactions()`/`getSummary()` читают и агрегируют их. Всё это идёт через `ToolRunner` (тулы `save_transactions`/`get_transactions`/`get_summary`), без похода на бэкенд и вне протокола `need_data`. Выборку и агрегацию всегда делает `storage` над своей копией в IndexedDB, поэтому `transactions` в сигнатурах `Gateway` не передаётся.
 
 `clearStatement()` сбрасывает текущую выписку: обрывает незавершённый `askChat`, чистит IndexedDB и сессию чата и вызывает `/chat/stop`. `importStatement` начинает с него же, поэтому ответ на вопрос по старой выписке не попадёт в чат новой.
 
-Сессия чата (`thread_id` и видимые сообщения вместе с их `steps`) — в `ChatSessionStore` (`storage/chat-session-store.ts`) поверх интерфейса `KeyValueStore` (`ui/gateway.ts`); реализация `BrowserStorage` пишет в `localStorage`, поэтому диалог переживает перезагрузку страницы. Срок жизни — `CHAT_SESSION_TTL_SECONDS`, его держим равным `Settings.thread_ttl_seconds` на бэке.
+Сессия чата (`thread_id` и видимые сообщения вместе с их `steps`) хранится в `ChatSessionStore` (`storage/chat-session-store.ts`) поверх интерфейса `KeyValueStore` (`ui/gateway.ts`). Реализация `BrowserStorage` пишет в `localStorage`, поэтому диалог переживает перезагрузку страницы. Срок жизни задаёт `CHAT_SESSION_TTL_SECONDS`, его держим равным `Settings.thread_ttl_seconds` на бэке.
 
 Демо-режим (`?demo=1`) подставляет вместо `HttpGateway` реализацию `DemoGateway` (`ui/demo-gateway.ts`): синтетическая выписка и имитация чата без бэкенда.
 
-`getTransactions`/`getSummary` принимают необязательный `TransactionFilter` (те же поля, что у бэкендового; дашборд использует только часть из них) — без него работают над всей текущей выпиской, с ним — над подмножеством; `getSummary` без явного `status` в фильтре сам подставляет `completed` (см. «Модуль core» выше). Отдельного `getLabeled` в `Gateway` нет: раз метки проставляются при импорте и уже лежат в каждой `Transaction`, выборка по метке (подписки/дубли/аномалии) — это `getTransactions({ label })` или просто фильтрация уже загруженного в `ui` списка на месте, а не отдельная сущность контракта.
+`getTransactions`/`getSummary` принимают необязательный `TransactionFilter` (те же поля, что у бэкендового, дашборд использует часть из них). Без него они работают над всей текущей выпиской. `getSummary` без явного `status` в фильтре сам подставляет `completed` (см. «Модуль core» выше). Отдельного `getLabeled` в `Gateway` нет: метки уже лежат в каждой `Transaction`, поэтому достаточно `getTransactions({ label })` или фильтрации списка, загруженного в `ui`.
 
-Но самому `gateway` для разруливания `need_data` нужна способность «выполнить тул и получить результат из IndexedDB» — значит уже `gateway` описывает для неё свой интерфейс (`ToolRunner`: `runTool(tool, args): Promise<Result>`), а не `ui`, как было раньше: `gateway` ближе к этой потребности, чем `ui`. `storage`, а точнее его класс `IndexToolRunner`, импортирует `ToolRunner` из `gateway` и реализует его.
+Чтобы обработать `need_data`, модулю `gateway` нужно выполнить тул и получить результат из IndexedDB. Для этого он описывает свой интерфейс `ToolRunner` (`runTool(tool, args): Promise<Result>`), а класс `IndexToolRunner` из `storage` его реализует.
 
-Зависимость в обоих случаях идёт от реализации к потребителю: `gateway → ui` (`HttpGateway` реализует `Gateway`), `storage → gateway` (`IndexToolRunner` реализует `ToolRunner`). В рантайме каждый вызывает метод объекта, полученного снаружи (через параметр/конструктор), не импортируя конкретную реализацию напрямую. Связать всё — задача composition root `frontend/main.ts`: единственное место, которому разрешено знать про `ui`, `gateway` и `storage` одновременно; создаёт `storage` и `ChatSessionStore`, передаёт их в `createGateway(storage, chatSession)`, результат вместе с сессией чата передаёт в `initUi` при старте. Зеркало `app/main.py` на бэке.
+Зависимость в обоих случаях идёт от реализации к потребителю: `gateway → ui` и `storage → gateway`. В рантайме каждый вызывает метод объекта, полученного снаружи (через параметр/конструктор), и конкретную реализацию не импортирует. Связывает всё composition root `frontend/main.ts`, аналог `app/main.py`. Только ему разрешено знать про `ui`, `gateway` и `storage` одновременно. Он создаёт `storage` и `ChatSessionStore`, передаёт их в `createGateway(storage, chatSession)`, а результат вместе с сессией чата передаёт в `initUi`.
 
-Ответ агента в чате рендерится как markdown, а не голый текст (`ui/markdown.ts`): `marked` парсит в HTML, `dompurify` санитизирует результат перед вставкой через `innerHTML` — текст ответа в конечном счёте зависит от данных выписки (merchant/description), поэтому доверять ему как безопасному HTML нельзя. Вопрос пользователя рендерится как обычный текст (`textContent`), без парсинга — markdown нужен только для чтения ответа, не для ввода.
+Ответ агента в чате рендерится как markdown (`ui/markdown.ts`): `marked` парсит его в HTML, `dompurify` санитизирует перед вставкой через `innerHTML`. Текст ответа зависит от данных выписки (merchant/description), доверять ему как безопасному HTML нельзя. Вопрос пользователя выводится обычным текстом (`textContent`), без парсинга.
 
 ## Eval-пайплайны (`backend/tests/eval/`)
 
-- `framework/` — общая инфраструктура: `Grader`/`GradeResult`, кодовые грейдеры, грейдеры траектории, `LLMJudge` (LLM-as-a-judge со структурным вердиктом и кэшем), `calibrate`/`cohen_kappa` (калибровка судьи по размеченному набору), `DiskCache`/`RunStore`, `run_eval`/`EvalReport` и пороги для CI (`check_thresholds`). Не знает про домен.
-- `agent/` — eval агента (Никита): датасет `data/dataset.json` на моке `Tools` (`FixtureTools` в обёртке `RecordingTools`). Метрики: hallucination rate (судья выдумок: числа ответа должны следовать из результатов тулов), refusal recall и ложные отказы (судья отказа), точность по ожидаемому числу (кодовый грейдер). Детерминированные тесты идут в `uv run pytest` с фейковыми LLM; живой прогон — `uv run python -m tests.eval.agent.live_eval [--check]`.
-  Смысловые гардрейлы агента (G2, G3, G5, G6, G8, G10) читают вердикт `AnswerReviewer` (`agent/answer_review.py`) — один дополнительный вызов LLM на ответ; остальные гардрейлы — обычный код. Их обобщаемость меряет `tests/eval/agent/guardrail_eval.py` на отложенном наборе `data/guardrail_holdout.json`, который не пересекается с `dataset.json`.
-- `ingestion/` — eval воркфлоу импорта (Даниил): 74 выписки (2 254 операции) из `ingestion/statement_samples` и `data/`, прогон через `WorkflowIngestion`. Метрики: field accuracy, macro-F1 категорий, P/R/F1 по каждой метке; пороги — `THRESHOLDS` в `pipeline.py`. Живой прогон — `uv run python -m tests.eval.ingestion.live_eval [--check]`.
+- `framework/`: общая инфраструктура, не знает про домен. `Grader`/`GradeResult`, кодовые грейдеры, грейдеры траектории, `LLMJudge` (LLM-as-a-judge со структурным вердиктом и кэшем), `calibrate`/`cohen_kappa` (калибровка судьи по размеченному набору), `DiskCache`/`RunStore`, `run_eval`/`EvalReport` и пороги для CI (`check_thresholds`).
+- `agent/`: eval агента (Никита), датасет `data/dataset.json` на моке `Tools` (`FixtureTools` в обёртке `RecordingTools`). Метрики: hallucination rate (судья выдумок: числа ответа должны следовать из результатов тулов), refusal recall и ложные отказы (судья отказа), точность по ожидаемому числу (кодовый грейдер). Детерминированные тесты идут в `uv run pytest` с фейковыми LLM. Живой прогон: `uv run python -m tests.eval.agent.live_eval [--check]`.
+  Смысловые гардрейлы агента (G2, G3, G5, G6, G8, G10) читают вердикт `AnswerReviewer` (`agent/answer_review.py`), это один дополнительный вызов LLM на ответ. Остальные гардрейлы написаны обычным кодом. Обобщаемость смысловых меряет `tests/eval/agent/guardrail_eval.py` на отложенном наборе `data/guardrail_holdout.json`, который не пересекается с `dataset.json`.
+- `ingestion/`: eval воркфлоу импорта (Даниил), 74 выписки (2 254 операции) из `ingestion/statement_samples` и `data/`, прогон через `WorkflowIngestion`. Метрики: field accuracy, macro-F1 категорий, P/R/F1 по каждой метке. Пороги лежат в `THRESHOLDS` в `pipeline.py`. Живой прогон: `uv run python -m tests.eval.ingestion.live_eval [--check]`.
 
 ## Граф зависимостей (клиент + сервер)
 
-IndexedDB — не часть фронтенда, а отдельная сущность браузера рядом с ним. На клиенте три модуля: `ui` (рендер, дашборд, чат, владеет `Gateway`), `gateway` (класс `HttpGateway` реализует `Gateway`, сам владеет `ToolRunner`, весь HTTP и протокол чата) и `storage` (класс `IndexToolRunner` реализует `ToolRunner`, единственный, кто трогает IndexedDB) — зависимости `gateway → ui` и `storage → gateway` (см. выше).
+IndexedDB не входит во фронтенд, это отдельная сущность браузера рядом с ним.
 
 ```mermaid
 flowchart TB
-    subgraph Клиент["Клиент — браузер"]
+    subgraph Клиент["Клиент (браузер)"]
         main["main.ts<br/>composition root фронта"]
         ui["ui<br/>дашборд, чат UI<br/>владеет Gateway"]
         gateway["gateway<br/>HttpGateway, ToolRunner"]
@@ -177,15 +210,22 @@ flowchart TB
     gateway -- "HTTP: /statements/import, /chat/message, /chat/continue, /chat/stop" --> app
 ```
 
-Стрелка — «зависит от» (или, на границе клиент/сервер, «вызывает по HTTP»); внутри сервера направлена к более стабильному модулю: `ingestion`/`analytics`/`agent` зависят от `orchestrator` (реализуют его интерфейсы). В `core` теперь явно ведёт стрелка от каждого серверного модуля (`app`, `orchestrator`, `ingestion`, `analytics`, `agent`) — в отличие от прежней формулировки, `core` не просто инфраструктурная мелочь не стоящая отдельной стрелки, а настоящий интерфейс (`LLM`), конкретный класс настроек (`Settings`) и общие схемы (`Transaction`), которыми каждый модуль реально пользуется (см. «Модуль core» выше), так что скрывать эти связи за одной стрелкой от `app` больше не имеет смысла. На клиенте та же логика: `gateway` зависит от `ui` (реализует его `Gateway`), `storage` зависит от `gateway` (реализует его `ToolRunner`), `main.ts` знает про всех троих и их связывает. В рантайме `ui` вызывает `gateway` (через инжектированный `Gateway`), `gateway` вызывает `storage` (через инжектированный `ToolRunner`) и сам же ходит в `app` (все HTTP-вызовы); `storage` никуда, кроме IndexedDB, не ходит; `ui` про HTTP и `storage` вообще не знает.
+Стрелка означает «зависит от», а на границе клиент/сервер «вызывает по HTTP».
 
-Стрелки `app → gateway` нет и не должно быть — сервер никогда сам не инициирует вызов к клиенту (нет WebSocket/push). `need_data` — это не отдельная зависимость, а часть тела ответа на тот же `POST /chat/message`; дальнейший `POST /chat/continue` — это ещё один вызов `gateway → app`, просто на другой эндпоинт. Без этого уточнения в схеме визуально читался несуществующий цикл `app ⇄ gateway`.
+На сервере `ingestion`/`analytics`/`agent` зависят от `orchestrator`, потому что реализуют его интерфейсы. В `core` ведёт стрелка от каждого серверного модуля (`app`, `orchestrator`, `ingestion`, `analytics`, `agent`): все они пользуются интерфейсом `LLM`, настройками `Settings` или общими схемами (`Transaction`).
 
-Бэкенд не хранит выписку между запросами — источник правды это IndexedDB в браузере. Аналитики (`/analytics/*`) в HTTP API нет вовсе: суммы по категориям/месяцам и выборка по меткам считаются на фронте, `gateway` берёт их прямо у `storage` (см. «Инверсия зависимостей на фронтенде» выше) — бэкенду для дашборда вообще не за чем ходить. Для `/chat/*` данные по ходу диалога агента тоже достаются из IndexedDB, но через отдельный канал — `need_data`/`ToolRunner`, см. ниже.
+На клиенте `gateway` реализует `Gateway` из `ui`, `storage` реализует `ToolRunner` из `gateway`, а `main.ts` связывает всех троих. В рантайме `ui` вызывает `gateway`, `gateway` вызывает `storage` и ходит в `app` по HTTP. `storage` обращается только к IndexedDB, а `ui` про HTTP и `storage` не знает.
+
+Стрелки `app → gateway` нет и не должно быть: сервер никогда сам не вызывает клиента (нет WebSocket/push). `need_data` приходит в теле ответа на `POST /chat/message`, а следующий `POST /chat/continue` остаётся обычным вызовом `gateway → app`.
+
+Аналитики (`/analytics/*`) в HTTP API нет. Суммы по категориям/месяцам и выборка по меткам считаются на фронте, `gateway` берёт их у `storage` (см. «Инверсия зависимостей на фронтенде» выше). Для `/chat/*` данные тоже достаются из IndexedDB, но через `need_data`/`ToolRunner`, см. ниже.
 
 ## API (верхнеуровнево)
 
-- `POST /statements/import` — файл (CSV/PDF) → список нормализованных операций с категорией и метками.
+- `POST /statements/import`: принимает файл (CSV/PDF), возвращает список нормализованных операций с категорией и метками.
+- `POST /chat/message`: принимает вопрос пользователя, возвращает первый шаг диалога агента (см. ниже).
+- `POST /chat/continue`: продолжает диалог агента данными, запрошенными у браузера.
+- `POST /chat/stop`: отменяет незавершённый ответ, когда пользователь сбросил выписку или загрузил новую.
 
 Импорт использует `pdfplumber` для чтения текста и координат колонок в PDF. Поддерживаются
 текстовые выписки дебетовой карты Сбера, выписки по договору Т-Банка и проверенный формат выписки
@@ -193,19 +233,24 @@ flowchart TB
 и выписки операций США с заголовком `Date,Description,Amount,Running Bal.`.
 Файл с неподдерживаемой структурой или расходящимися остатками возвращает HTTP 422.
 
-Категория операции определяется правилами по описанию, MCC и категории банка
-(`statement_categories.py`), и только то, что правила не распознали, уходит в LLM: пачками до 30
+Категорию операции определяют правила по описанию, MCC и категории банка
+(`statement_categories.py`). В LLM уходит только то, что они не распознали: пачками до 30
 описаний, вызовом тула `submit_categories`, с таймаутом 30 секунд и одной повторной попыткой, если
 ответ не по схеме. Если модель так и не ответила, операции получают `other`, импорт не падает.
 Метки (подписки, регулярные платежи, дубли, аномалии) ставит код, без LLM.
 
-- `POST /chat/message` — вопрос пользователя → первый шаг диалога агента (см. ниже).
-- `POST /chat/continue` — продолжение диалога агента данными, запрошенными у браузера.
-- `POST /chat/stop` — отмена незавершённого ответа: пользователь сбросил выписку или загрузил новую.
+Лимиты для всех POST-запросов проверяет `RequestLimits` (`app/limits.py`) до вызова роутов:
 
-Отдельных эндпоинтов для суммы по категориям/месяцам и выборки по меткам нет — это
-`Gateway.getSummary`/`getTransactions` на фронте, посчитанные `storage` над IndexedDB
-без похода на бэкенд (см. «Инверсия зависимостей на фронтенде» выше).
+| Код | Когда |
+|---|---|
+| 411 | не указан размер запроса (`Content-Length`) |
+| 413 | запрос больше 5 МБ |
+| 429 | с одного адреса за минуту больше 20 запросов к `/statements/import`, 20 к `/chat/message` или 200 к `/chat/continue` |
+
+В ответе есть `detail` с причиной, при 429 ещё и заголовок `Retry-After`. Адрес клиента берётся из последнего значения
+`X-Forwarded-For`, его добавляет Caddy. Счётчики хранятся в памяти приложения и сбрасываются при перезапуске.
+На фронте `HttpGateway` превращает 429 в `RequestLimitError`, а 413 и 422 при импорте в `StatementRejectedError`, и `ui`
+показывает их текст пользователю.
 
 Схемы (pydantic-модели в `app/routes/`, `orchestrator/interfaces.py`, `core/schemas.py`):
 
@@ -216,44 +261,52 @@ flowchart TB
 | `/chat/continue` | `{ thread_id, result }` | `ChatResult` |
 | `/chat/stop` | `{ thread_id }` | `{}` |
 
-`ChatResult` — `{ status: "need_data" | "done", thread_id, answer?, tool?, tool_args?, steps? }`.
+Формат `ChatResult`: `{ status: "need_data" | "done", thread_id, answer?, tool?, tool_args?, steps? }`.
 
-`steps` — как получен ответ (блок «Как посчитано» в чате): список `ChatStep` `{ tool, args, result }` в порядке вызова,
-собранный из настоящих вызовов тулов, а не из текста модели. Приходит только вместе с `answer`:
+`steps` показывает, как получен ответ (блок «Как посчитано» в чате). Это список `ChatStep` `{ tool, args, result }` в порядке
+вызова, собранный из настоящих вызовов тулов, а не из текста модели. Приходит только вместе с `answer`:
 
 | `tool` | `args` | `result` |
 |---|---|---|
-| `get_transactions` | `{ filter }` | `{ count }` — сами операции уже есть в браузере |
+| `get_transactions` | `{ filter }` | `{ count }`, сами операции уже есть в браузере |
 | `get_summary` | `{ filter, query }` | `{ группа: число }` |
 | `calculate` | `{ expressions }` | `{ выражение: число }` |
 
-`null` — показывать нечего (отказ или ответ не по данным); `[]` — новых вызовов не было, ответ построен на данных
-предыдущих ответов диалога.
+`null` означает, что показывать нечего (отказ или ответ не по данным). `[]` означает, что новых вызовов не было и ответ
+построен на данных предыдущих ответов диалога.
 
 ## Доступ агента к IndexedDB
 
-IndexedDB — локальное хранилище браузера без сетевого интерфейса: сервер физически не может сходить в него сам (проверено — ни RxDB/Dexie Cloud/PouchDB этого не делают, они тоже только синхронизируют данные через клиент-инициированный протокол). Поэтому когда агенту для тула нужны сырые операции, сервер не исполняет тул сам, а приостанавливает прогон и просит фронт их достать — паттерн **client-side tools** (так же в LangChain `headless tools`, Cloudflare Agents, TanStack AI).
+У IndexedDB нет сетевого интерфейса, поэтому сервер не может обратиться к ней сам (RxDB/Dexie Cloud/PouchDB тоже только синхронизируют данные по инициативе клиента). Когда агенту для тула нужны операции, сервер приостанавливает прогон и просит фронт их достать. Это паттерн **client-side tools** (так же в LangChain `headless tools`, Cloudflare Agents, TanStack AI).
 
 **Механизм (через LangGraph):**
 
-1. `ui` вызывает `gateway.askChat(question)` (на деле — `gateway`'s `HttpGateway`), тот шлёт `POST /chat/message { question, thread_id }` — стартует (или продолжает) граф агента. `HttpGateway` хранит `thread_id` между вопросами в `ChatSessionStore` (переживает перезагрузку страницы — см. «Инверсия зависимостей на фронтенде»), сбрасывая его только при загрузке новой выписки; многоходовой диалог в рамках одного `thread_id` реализован в `LangGraphAgent.ask()` явным дочитыванием истории через `aget_state()`. Все тулы `analytics/*` (агрегации, выборка по меткам) работают над строками конкретной выписки, а значит все они client-side: узел вызывает `interrupt()`, граф останавливается, состояние сохраняется чекпоинтером под `thread_id` — в проде `AsyncRedisSaver` (`langgraph-checkpoint-redis`, требует Redis с модулями RedisJSON+RediSearch — образ `redis/redis-stack-server`, не голый `redis`), в тестах агента — `MemorySaver` (см. `backend/agent/langgraph_agent.py`). Единственный серверный тул — `calculate`: он считает по уже полученным числам, поэтому выполняется прямо в узле графа, без `interrupt()`, и в интерфейс `Tools` не входит.
+1. `ui` вызывает `gateway.askChat(question)`, `HttpGateway` шлёт `POST /chat/message { question, thread_id }` и запускает или продолжает граф агента. Когда нужен тул, узел вызывает `interrupt()`, граф останавливается, а чекпоинтер сохраняет состояние под `thread_id`.
 2. Бэкенд отвечает `gateway` (`ChatResult`): `{ "status": "need_data", "thread_id": "...", "tool": "...", "tool_args": {...} }`.
-3. `gateway` вызывает `storage.runTool(tool, args)` (через инжектированный `ToolRunner`, см. «Инверсия зависимостей на фронтенде»), тот достаёт и агрегирует нужные строки из IndexedDB; `gateway` шлёт результат на `POST /chat/continue { thread_id, result }`. Весь этот цикл спрятан внутри `gateway.askChat()` — `ui` просто ждёт промис и ничего не знает ни про `thread_id`, ни про `storage`.
-4. Бэкенд резюмирует тот же граф (`Command(resume=...)`) с теми же данными — LangGraph сам поднимает состояние по `thread_id`, повторные раунды возможны, пока агент не вернёт финальный ответ: `{ "status": "done", "answer": "...", "steps": [...] }` — `gateway` возвращает `ChatAnswer` (`{ text, steps }`) как результат промиса `askChat()`.
+3. `gateway` вызывает `storage.runTool(tool, args)` через инжектированный `ToolRunner`. `storage` достаёт и агрегирует нужные строки из IndexedDB, `gateway` шлёт результат на `POST /chat/continue { thread_id, result }`.
+4. Бэкенд возобновляет тот же граф (`Command(resume=...)`), LangGraph поднимает состояние по `thread_id`. Раунды повторяются, пока агент не вернёт финальный ответ: `{ "status": "done", "answer": "...", "steps": [...] }`. `gateway` отдаёт его как `ChatAnswer` (`{ text, steps }`), результат промиса `askChat()`.
 
-**Как `interrupt()` устроен механически.** Снаружи тул — обычная функция (`get_transactions(filter) -> list[Transaction]`), вызов и возврат синхронны, сигнатура не меняется. Но `interrupt(payload)` внутри — это не "пауза, после которой код продолжится с той же строки": это исключение (`GraphInterrupt`), которое пробрасывается через весь стек вызовов наверх (`analytics → agent → orchestrator → app/routes`), движок LangGraph его ловит, сериализует состояние графа под `thread_id` и возвращает управление вызвавшему граф (`app/routes`) — сама функция тула до своего `return` в этот момент не доходит, данные ещё не получены.
+Весь цикл спрятан внутри `gateway.askChat()`: `ui` ждёт промис и не знает ни про `thread_id`, ни про `storage`.
 
-При `Command(resume=result)` движок не "прыгает" на строчку после `interrupt()` — он **заново выполняет узел графа с начала**. Но для уже пройденного по счёту вызова `interrupt()` в этом узле он подставляет `result` вместо повторного исключения — код после нормально выполняется, и функция тула наконец возвращает результат.
+Детали:
 
-Отсюда практическое следствие: всё, что стоит в узле *до* `interrupt()`, при resume выполнится повторно — значит там не должно быть недетерминированных или зависящих-от-побочных-эффектов действий (второй вызов LLM и т.п.). Поэтому выбор тула LLM-ом и сам вызов тула — разные узлы графа (стандартный паттерн llm-node → tool-node): при resume перевыполняется только tool-node, а не узел с LLM-рассуждением.
+- `HttpGateway` хранит `thread_id` между вопросами в `ChatSessionStore` и сбрасывает его только при загрузке новой выписки. Историю диалога в рамках одного `thread_id` дочитывает `LangGraphAgent.ask()` через `aget_state()`.
+- Все тулы `analytics/*` (агрегации, выборка по меткам) работают над строками выписки, поэтому все они client-side. Единственный серверный тул, `calculate`, считает по уже полученным числам. Он выполняется прямо в узле графа, без `interrupt()`, и в интерфейс `Tools` не входит.
+- Чекпоинтер в проде `AsyncRedisSaver` (`langgraph-checkpoint-redis`). Ему нужен Redis с модулями RedisJSON+RediSearch, то есть образ `redis/redis-stack-server`, обычный `redis` не подойдёт. В тестах агента используется `MemorySaver` (см. `backend/agent/langgraph_agent.py`).
 
-Для гипотетической `PostgresAnalytics` (см. «Сменяемость бэкенда analytics» выше) `interrupt()` вообще не вызывается — функция линейно считает и возвращает результат за один проход, без прерывания графа.
+**Как `interrupt()` устроен механически.** Снаружи тул выглядит как обычная функция (`get_transactions(filter) -> list[Transaction]`). Внутри `interrupt(payload)` бросает исключение (`GraphInterrupt`), и оно идёт вверх по стеку вызовов (`analytics → agent → orchestrator → app/routes`). Движок LangGraph его ловит, сериализует состояние графа под `thread_id` и возвращает управление вызвавшему граф (`app/routes`). До своего `return` функция тула в этот момент не доходит.
+
+При `Command(resume=result)` движок **заново выполняет узел графа с начала**. Для уже пройденного по счёту вызова `interrupt()` он подставляет `result` вместо исключения, и функция тула наконец возвращает результат.
+
+Всё, что стоит в узле *до* `interrupt()`, при resume выполнится повторно. Там не должно быть недетерминированных действий и побочных эффектов (второй вызов LLM и т.п.). Поэтому выбор тула LLM-ом и сам вызов тула разнесены по разным узлам графа (llm-node → tool-node), и при resume перевыполняется только tool-node.
+
+Гипотетическая `PostgresAnalytics` (см. «Сменяемость бэкенда analytics» выше) `interrupt()` не вызывает: функция считает и возвращает результат за один проход.
 
 **Конвенции поверх этого:**
 
-- **Каталог тулов** — контракт между `gateway` и `storage` (оба — Никита): `get_transactions` и `get_summary` принимают плоский `TransactionFilter` и отдают, соответственно, список операций или `SummaryResult` для дашборда; `get_summary_query` принимает `{ filter, query }` и отдаёт агентский агрегат с `group_by`/`metric` (так на фронт уходит `Tools.get_summary`, имя другое, чтобы не путать два формата результата); `save_transactions` принимает `{ transactions }`. Этим каталогом пользуется и агент (через `need_data`/`tool_args`), и сам `HttpGateway` напрямую (вне протокола `need_data`) — для записи операций после импорта и для дашборда. Контракт между Никита и Александром теперь — только `Gateway` (`importStatement`/`getTransactions`/`getSummary`/`askChat`/`clearStatement`), без протокольных деталей чата.
-- **Калькулятор** (`agent/calculator.py`, тул `calculate`) — до 10 арифметических выражений (`+ - * /`, скобки) за один вызов. Агент обязан считать им любое число, которого нет в результатах тулов дословно: G1 отклоняет ответ с числом, которое не удалось вывести из данных.
-- **Исправление чисел** — если нарушена проверка чисел (G1 или G9), черновик один раз за вопрос возвращается модели с замечанием, и новый ответ проходит все гардрейлы заново. Не помогло — пользователь получает отказ. Остальные гардрейлы заменяют ответ отказом сразу.
-- **Лимит вызовов тулов на вопрос** (`Settings.max_tool_calls`, по умолчанию 10) — защита от зацикливания и лишних вызовов LLM-провайдера. Считаются все вызовы, включая `calculate` и вызовы с ошибкой в аргументах; когда лимит исчерпан, агент отвечает по уже полученным данным. Гардрейл G7 проверяет то же число: агент передаёт его в контекст гардрейлов. Работает вместе с rate-limit'ом, который уже встроен в `core.LLM` (см. «Модуль core»), а не вынесен отдельным мидлвейром.
-- **TTL на `thread_id`** (`Settings.thread_ttl_seconds`, 30 минут) — скользящее окно неактивности чекпоинта в Redis (`refresh_on_read`, сдвигается при каждом обращении к треду, не жёсткий лимит на разговор целиком), а не только на случай «фронт не прислал `/chat/continue`»: если тред не трогали дольше TTL (в т.ч. если пользователь явно не закрывал вкладку), чекпоинт в Redis протухает сам; фронт в этом случае просто начинает диалог заново с тем же (уже не существующим на бэкенде) `thread_id` — для агента это неотличимо от первого вопроса нового треда.
-- Весь ввод от фронта (включая присланные тулу данные и args) валидируется pydantic-схемой на сервере — агенту не доверяем вслепую.
+- **Каталог тулов.** Контракт между `gateway` и `storage` (оба ведёт Никита). `get_transactions` и `get_summary` принимают плоский `TransactionFilter` и отдают список операций и `SummaryResult` для дашборда. `get_summary_query` принимает `{ filter, query }` и отдаёт агентский агрегат с `group_by`/`metric` (так на фронт уходит `Tools.get_summary`, имя другое, чтобы не путать два формата результата). `save_transactions` принимает `{ transactions }`. Каталогом пользуется агент (через `need_data`/`tool_args`) и сам `HttpGateway` напрямую, для записи операций после импорта и для дашборда. Контракт между Никитой и Александром состоит только из `Gateway` (`importStatement`/`getTransactions`/`getSummary`/`askChat`/`clearStatement`).
+- **Калькулятор** (`agent/calculator.py`, тул `calculate`). До 10 арифметических выражений (`+ - * /`, скобки) за один вызов. Агент обязан считать им любое число, которого нет в результатах тулов дословно: G1 отклоняет ответ с числом, которое не удалось вывести из данных.
+- **Исправление чисел.** Если нарушена проверка чисел (G1 или G9), черновик один раз за вопрос возвращается модели с замечанием, и новый ответ проходит все гардрейлы заново. Если не помогло, пользователь получает отказ. Остальные гардрейлы заменяют ответ отказом сразу.
+- **Лимит вызовов тулов на вопрос** (`Settings.max_tool_calls`, по умолчанию 10). Защищает от зацикливания и лишних вызовов LLM-провайдера. Считаются все вызовы, включая `calculate` и вызовы с ошибкой в аргументах. Когда лимит исчерпан, агент отвечает по уже полученным данным. Гардрейл G7 проверяет то же число: агент передаёт его в контекст гардрейлов. Rate-limit работает отдельно, внутри `core.LLM` (см. «Модуль core»).
+- **TTL на `thread_id`** (`Settings.thread_ttl_seconds`, 30 минут). Скользящее окно неактивности чекпоинта в Redis: `refresh_on_read` сдвигает его при каждом обращении к треду, длину всего разговора оно не ограничивает. Если тред не трогали дольше TTL, чекпоинт протухает сам, даже когда вкладка открыта. Фронт тогда начинает диалог заново с тем же `thread_id`, и для агента это неотличимо от первого вопроса нового треда.
+- **Валидация.** Весь ввод от фронта (включая присланные тулу данные и args) валидируется pydantic-схемой на сервере, агенту не доверяем вслепую.
