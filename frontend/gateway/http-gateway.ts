@@ -1,5 +1,13 @@
 import type { ChatSessionStore } from "../storage/chat-session-store";
-import type { ChatAnswer, ChatStep, Gateway, SummaryResult, Transaction, TransactionFilter } from "../ui/gateway";
+import {
+  type ChatAnswer,
+  type ChatStep,
+  type Gateway,
+  StatementRejectedError,
+  type SummaryResult,
+  type Transaction,
+  type TransactionFilter,
+} from "../ui/gateway";
 import type { ToolRunner } from "./interfaces";
 
 interface ChatResponse {
@@ -67,6 +75,12 @@ export class HttpGateway implements Gateway {
       body: formData,
     });
 
+    if (response.status === 422) {
+      // Текстом detail приходит только для StatementError (backend/app/main.py);
+      // у ошибок валидации самого FastAPI там список.
+      const { detail } = (await response.json()) as { detail?: unknown };
+      if (typeof detail === "string") throw new StatementRejectedError(detail);
+    }
     if (!response.ok) {
       throw new Error(`/statements/import вернул ${response.status}`);
     }

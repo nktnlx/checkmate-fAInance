@@ -75,6 +75,10 @@ export interface ChatAnswer {
   steps: ChatStep[] | null;
 }
 
+// importStatement бросает её, если выписка не подошла: message написан для пользователя,
+// его можно показать как есть. Остальные ошибки — внутренние, их текст не показываем.
+export class StatementRejectedError extends Error {}
+
 export interface Gateway {
   importStatement(file: File): Promise<Transaction[]>;
   getTransactions(filter?: TransactionFilter): Promise<Transaction[]>;

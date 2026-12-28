@@ -1,5 +1,12 @@
 import type { ChatSessionStore } from "../storage/chat-session-store";
-import type { ChatStep, Gateway, Label, SummaryResult, Transaction } from "./gateway";
+import {
+  type ChatStep,
+  type Gateway,
+  type Label,
+  StatementRejectedError,
+  type SummaryResult,
+  type Transaction,
+} from "./gateway";
 import {
   categoryText,
   escapeHtml,
@@ -163,7 +170,8 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       const transactions = await gateway.importStatement(file);
       await showDashboard(transactions, true);
     } catch (error) {
-      setUploadStatus(reportError("Не удалось обработать выписку", error), true);
+      const message = error instanceof StatementRejectedError ? error.message : "Не удалось обработать выписку";
+      setUploadStatus(reportError(message, error), true);
     } finally {
       isImporting = false;
       fileInput.disabled = false;

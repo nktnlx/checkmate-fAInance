@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatSessionStore } from "../storage/chat-session-store";
-import type { KeyValueStore } from "../ui/gateway";
+import { type KeyValueStore, StatementRejectedError } from "../ui/gateway";
 import type { ToolResult, ToolRunner } from "./interfaces";
 import { HttpGateway } from "./http-gateway";
 
@@ -133,6 +133,26 @@ describe("HttpGateway", () => {
 
       await expect(gateway.askChat("Сколько?")).rejects.toThrow(String(status));
       expect(fetchMock).toHaveBeenCalledTimes(calls);
+    }
+
+    vi.unstubAllGlobals();
+  });
+
+  it("importStatement передаёт причину отказа от бэкенда, а внутренние ошибки — нет", async () => {
+    const file = new File(["dummy"], "statement.csv", { type: "text/csv" });
+    const respond = (status: number, body: unknown) =>
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status })));
+
+    respond(422, { detail: "В выписке не найдено операций." });
+    const rejected = await gateway.importStatement(file).catch((error: unknown) => error);
+    expect(rejected).toBeInstanceOf(StatementRejectedError);
+    expect((rejected as Error).message).toBe("В выписке не найдено операций.");
+
+    for (const [status, body] of [[422, { detail: [{ msg: "Field required" }] }], [500, { detail: "секрет" }]] as const) {
+      respond(status, body);
+      const failure = await gateway.importStatement(file).catch((error: unknown) => error);
+      expect(failure).not.toBeInstanceOf(StatementRejectedError);
+      expect((failure as Error).message).toBe(`/statements/import вернул ${status}`);
     }
 
     vi.unstubAllGlobals();
