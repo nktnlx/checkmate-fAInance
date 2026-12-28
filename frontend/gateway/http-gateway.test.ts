@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatSessionStore } from "../storage/chat-session-store";
-import { type KeyValueStore, StatementRejectedError } from "../ui/gateway";
+import { type KeyValueStore, RequestLimitError, StatementRejectedError } from "../ui/gateway";
 import type { ToolResult, ToolRunner } from "./interfaces";
 import { HttpGateway } from "./http-gateway";
 
@@ -151,6 +151,17 @@ describe("HttpGateway", () => {
       await expect(gateway.importStatement(file)).rejects.toThrow(String(status));
       expect(failing).toHaveBeenCalledTimes(calls);
     }
+
+    vi.unstubAllGlobals();
+  });
+
+  it("при превышении лимита запросов импорт и чат сообщают об этом без повторов", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 429 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(gateway.askChat("Сколько?")).rejects.toBeInstanceOf(RequestLimitError);
+    await expect(gateway.importStatement(new File(["x"], "s.csv"))).rejects.toBeInstanceOf(RequestLimitError);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
     vi.unstubAllGlobals();
   });

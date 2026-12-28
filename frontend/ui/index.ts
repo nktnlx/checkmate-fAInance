@@ -3,6 +3,7 @@ import {
   type ChatStep,
   type Gateway,
   type Label,
+  RequestLimitError,
   StatementRejectedError,
   type SummaryResult,
   type Transaction,
@@ -19,6 +20,8 @@ import { renderMarkdown } from "./markdown";
 import { renderSteps } from "./steps";
 import { switchScreen } from "./transition";
 
+const MAX_FILE_BYTES = 5 * 1024 * 1024 - 1024;
+
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
   if (!el) throw new Error(`#${id} не найден в разметке`);
@@ -28,6 +31,10 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T {
 function reportError(message: string, error: unknown): string {
   console.error(message, error);
   return message;
+}
+
+function isExplained(error: unknown): error is Error {
+  return error instanceof StatementRejectedError || error instanceof RequestLimitError;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -170,6 +177,11 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       return;
     }
 
+    if (file.size > MAX_FILE_BYTES) {
+      setUploadStatus("Файл больше 5 МБ.", true);
+      return;
+    }
+
     isImporting = true;
     fileInput.disabled = true;
     uploadScreen.setAttribute("aria-busy", "true");
@@ -179,7 +191,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
       const transactions = await gateway.importStatement(file);
       await changeScreen(() => showDashboard(transactions, true));
     } catch (error) {
-      const message = error instanceof StatementRejectedError ? error.message : "Не удалось обработать выписку";
+      const message = isExplained(error) ? error.message : "Не удалось обработать выписку";
       setUploadStatus(reportError(message, error), true);
     } finally {
       isImporting = false;
@@ -683,7 +695,7 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
         chatStatus.textContent = "";
         return;
       }
-      chatStatus.textContent = reportError("Не удалось получить ответ", error);
+      chatStatus.textContent = reportError(isExplained(error) ? error.message : "Не удалось получить ответ", error);
       chatStatus.classList.add("is-error");
       chatInput.value = question;
     } finally {

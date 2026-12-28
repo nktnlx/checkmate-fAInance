@@ -10,6 +10,7 @@ from langgraph.checkpoint.redis.aio import AsyncRedisSaver
 
 from agent.langgraph_agent import LangGraphAgent
 from analytics.index_analytics import IndexAnalytics
+from app.limits import RequestLimits
 from app.routes import chat, statements
 from core.llm import OpenAiCompatibleLLM
 from core.prompts import PromptReader
@@ -57,6 +58,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="checkmate-fAInance", lifespan=lifespan)
+    app.add_middleware(RequestLimits)
 
     @app.exception_handler(StatementError)
     async def invalid_statement(_request: Request, exc: StatementError) -> JSONResponse:
