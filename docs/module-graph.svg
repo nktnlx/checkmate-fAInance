@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" height="790" viewBox="0 0 680 790" font-family="Arial, Helvetica, sans-serif" role="img">
 <title>Граф зависимостей checkmate-fAInance</title>
-<desc>Клиент: main.ts собирает ui, storage, gateway; storage реализует ToolRunner gateway, gateway реализует Backend ui, storage ходит в IndexedDB, gateway ходит по HTTP в app. Сервер: app собирает orchestrator, ingestion, analytics, agent; ingestion/analytics/agent реализуют интерфейсы orchestrator; analytics реализует Tools агента; все пять серверных модулей зависят от core (Settings, LLM, Transaction).</desc>
+<desc>Клиент: main.ts собирает ui, storage, gateway; storage реализует ToolRunner gateway, gateway реализует Gateway ui, storage ходит в IndexedDB, gateway ходит по HTTP в app. Сервер: app собирает orchestrator, ingestion, analytics, agent; ingestion/analytics/agent реализуют интерфейсы orchestrator; analytics реализует Tools агента; все пять серверных модулей зависят от core (Settings, LLM, Transaction).</desc>
 <defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
 </defs>
@@ -22,7 +22,7 @@
 <g>
 <rect x="60" y="141" width="160" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
 <text x="140" y="161" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="#085041">ui</text>
-<text x="140" y="181" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#0F6E56">Backend</text>
+<text x="140" y="181" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#0F6E56">Gateway</text>
 </g>
 
 <g>
@@ -39,7 +39,7 @@
 <g>
 <rect x="170" y="273" width="340" height="56" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
 <text x="340" y="293" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="#712B13">gateway</text>
-<text x="340" y="313" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#993C1D">HttpBackend, ToolRunner</text>
+<text x="340" y="313" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#993C1D">HttpGateway, ToolRunner</text>
 </g>
 
 <path d="M340,121 L340,131 L140,131 L140,141" fill="none" stroke="#5F5E5A" stroke-width="1" marker-end="url(#arrow)"/>
