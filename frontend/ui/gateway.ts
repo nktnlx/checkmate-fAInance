@@ -61,6 +61,8 @@ export interface ChatAnswer {
 
 export class StatementRejectedError extends Error {}
 
+export class RequestLimitError extends Error {}
+
 export interface Gateway {
   importStatement(file: File): Promise<Transaction[]>;
   getTransactions(filter?: TransactionFilter): Promise<Transaction[]>;

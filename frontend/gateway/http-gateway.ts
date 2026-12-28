@@ -3,6 +3,7 @@ import {
   type ChatAnswer,
   type ChatStep,
   type Gateway,
+  RequestLimitError,
   StatementRejectedError,
   type SummaryResult,
   type Transaction,
@@ -27,6 +28,9 @@ async function postWithRetry(path: string, init: RequestInit): Promise<Response>
   let response = await send();
   for (let attempt = 1; response.status === 408 && attempt < MAX_ATTEMPTS; attempt++) {
     response = await send();
+  }
+  if (response.status === 429) {
+    throw new RequestLimitError("Слишком много запросов. Подождите минуту и попробуйте снова.");
   }
   return response;
 }
@@ -61,7 +65,7 @@ export class HttpGateway implements Gateway {
 
     const response = await postWithRetry("/statements/import", { body: formData });
 
-    if (response.status === 422) {
+    if (response.status === 422 || response.status === 413) {
       const { detail } = (await response.json()) as { detail?: unknown };
       if (typeof detail === "string") throw new StatementRejectedError(detail);
     }
