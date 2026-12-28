@@ -963,6 +963,7 @@ td:nth-child(2) {
   min-height: 80px;
   max-height: 410px;
   flex: 1;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 15px 0;
   display: flex;
@@ -1038,8 +1039,14 @@ td:nth-child(2) {
 .msg.answer ul,
 .msg.answer ol,
 .msg.answer pre,
+.msg.answer .table-scroll,
 .msg.answer blockquote {
   margin: 0 0 10px;
+}
+
+/* Обрезка второй колонки рассчитана на таблицу операций дашборда; в чате текст нужен целиком. */
+.msg.answer td:nth-child(2) {
+  max-width: none;
 }
 
 .msg.answer ul,
