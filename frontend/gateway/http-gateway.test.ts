@@ -108,6 +108,36 @@ describe("HttpGateway", () => {
     vi.unstubAllGlobals();
   });
 
+  it("askChat повторяет запрос, который не дошёл до бэкенда (408), с тем же телом", async () => {
+    const replies = [
+      new Response(JSON.stringify({ status: "need_data", thread_id: "t", tool: "get_transactions" }), { status: 200 }),
+      new Response(null, { status: 408 }),
+      new Response(JSON.stringify({ status: "done", thread_id: "t", answer: "3" }), { status: 200 }),
+    ];
+    const fetchMock = vi.fn(async (_path: unknown, _init?: RequestInit) => replies.shift()!);
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect((await gateway.askChat("Сколько?")).text).toBe("3");
+
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual(["/chat/message", "/chat/continue", "/chat/continue"]);
+    expect(fetchMock.mock.calls[2][1]?.body).toBe(fetchMock.mock.calls[1][1]?.body);
+    expect(toolRunner.calls).toHaveLength(1);
+
+    vi.unstubAllGlobals();
+  });
+
+  it("askChat сдаётся после трёх 408 подряд, а другие ошибки не повторяет", async () => {
+    for (const [status, calls] of [[408, 3], [502, 1], [500, 1]]) {
+      const fetchMock = vi.fn(async () => new Response(null, { status }));
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(gateway.askChat("Сколько?")).rejects.toThrow(String(status));
+      expect(fetchMock).toHaveBeenCalledTimes(calls);
+    }
+
+    vi.unstubAllGlobals();
+  });
+
   it("importStatement вызывает clearStatement до сохранения новой выписки", async () => {
     chatSession.saveThreadId("old-thread");
     const fetchMock = vi.fn(async (path: unknown) => {

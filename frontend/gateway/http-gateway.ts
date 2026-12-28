@@ -11,13 +11,24 @@ interface ChatResponse {
   tool_args?: Record<string, unknown>;
 }
 
+const MAX_ATTEMPTS = 3;
+
 async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
+  const send = () =>
+    fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+
+  let response = await send();
+  // 408 отдаёт прокси, когда тело запроса до бэкенда не дошло (см. deploy/Caddyfile).
+  // Другие ошибки не повторяем: /chat/continue мог уже выполниться, и агент принял бы
+  // старый результат за ответ на свой следующий запрос данных.
+  for (let attempt = 1; response.status === 408 && attempt < MAX_ATTEMPTS; attempt++) {
+    response = await send();
+  }
 
   if (!response.ok) {
     throw new Error(`${path} вернул ${response.status}`);

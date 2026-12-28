@@ -2,6 +2,13 @@
 {
 	# При заходе по IP браузер не передаёт имя сервера (SNI), поэтому задаём его явно.
 	default_sni {$SITE_ADDRESS}
+
+	# Сколько ждать тело запроса целиком. Действует и на загрузку выписок: файлу в 1 МБ нужно около 1 Мбит/с.
+	servers {
+		timeouts {
+			read_body 10s
+		}
+	}
 }
 
 {$SITE_ADDRESS} {
@@ -11,5 +18,15 @@
 			profile shortlived
 		}
 	}
+	# handle_errors ниже убирает ошибки из обычного лога, поэтому пишем журнал запросов.
+	log
 	reverse_proxy app:8000
+
+	handle_errors {
+		# 408 — запрос не дошёл до приложения, фронт повторит его (frontend/gateway/http-gateway.ts).
+		@undelivered `{err.message}.contains("i/o timeout")`
+		# Повтор должен пойти по новому соединению, а не по зависшему.
+		header @undelivered Connection close
+		respond @undelivered 408
+	}
 }
