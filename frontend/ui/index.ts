@@ -674,6 +674,13 @@ export async function initUi(gateway: Gateway, chatSession: ChatSessionStore): P
     // его в ответе не нужно (ответ рендерим как markdown, вопрос — как обычный текст).
     if (kind === "answer") {
       content.innerHTML = renderMarkdown(text);
+      // Широкая таблица прокручивается внутри сообщения, а не вместе со всей перепиской.
+      content.querySelectorAll("table").forEach((table) => {
+        const scroll = document.createElement("div");
+        scroll.className = "table-scroll";
+        table.replaceWith(scroll);
+        scroll.append(table);
+      });
     } else {
       content.textContent = text;
     }
