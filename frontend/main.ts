@@ -5,6 +5,7 @@ import { IndexToolRunner } from "./storage/index-tool-runner";
 import { CHAT_SESSION_TTL_SECONDS, type Gateway, type KeyValueStore } from "./ui/gateway";
 import { DemoGateway } from "./ui/demo-gateway";
 import { initUi } from "./ui";
+import { initAbout } from "./ui/about";
 
 class MemoryKeyValueStore implements KeyValueStore {
   private readonly values = new Map<string, string>();
@@ -34,10 +35,12 @@ if (demoMode) {
   if (!topbarNote) throw new Error("#topbar-note не найден в разметке");
   topbarNote.textContent = "ДЕМО · файл не отправляется · API и LLM отключены";
   topbarNote.classList.add("demo-note");
+  topbarNote.hidden = false;
 } else {
   const storage = new IndexToolRunner();
   chatSession = new ChatSessionStore(new BrowserStorage(), CHAT_SESSION_TTL_SECONDS);
   gateway = createGateway(storage, chatSession);
 }
 
+initAbout();
 void initUi(gateway, chatSession);

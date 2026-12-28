@@ -19,11 +19,23 @@
         </span>
         <span>Checkmate</span>
       </div>
-      <p id="topbar-note" class="topbar-note">Ваши финансы, без лишнего шума</p>
+      <div class="topbar-actions">
+        <p id="topbar-note" class="topbar-note" hidden></p>
+        <button id="about-toggle" class="about-toggle" type="button">О проекте</button>
+      </div>
     </header>
 
-    <main class="page-frame">
-      <section id="upload" class="upload-screen" aria-labelledby="upload-title">
+    <iframe
+      id="about"
+      class="screen about-frame"
+      title="Презентация проекта"
+      data-src="/presentation.html"
+      allow="fullscreen"
+      hidden
+    ></iframe>
+
+    <main id="product" class="page-frame">
+      <section id="upload" class="screen upload-screen" aria-labelledby="upload-title">
         <div class="upload-copy">
           <p class="eyebrow"><span class="eyebrow-rule"></span> Аналитика выписки</p>
           <h1 id="upload-title">Расходы становятся<br /><em>понятнее.</em></h1>
@@ -63,7 +75,7 @@
         </p>
       </section>
 
-      <section id="dashboard" class="dashboard" aria-labelledby="dashboard-title" hidden>
+      <section id="dashboard" class="screen dashboard" aria-labelledby="dashboard-title" hidden>
         <p id="dashboard-status" class="dashboard-status" role="status" aria-live="polite"></p>
 
         <section class="summary-highlights" aria-label="Обзор выписки">
